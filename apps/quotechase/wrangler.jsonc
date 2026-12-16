@@ -1,0 +1,19 @@
+{
+  "name": "quotechase",
+  "main": "worker-entry.ts",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": ".svelte-kit/cloudflare",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "quotechase",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 14 * * *"]
+  }
+}
