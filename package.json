@@ -1,0 +1,14 @@
+{
+  "name": "pstack-apps",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "dev": "turbo run dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0"
+  }
+}
