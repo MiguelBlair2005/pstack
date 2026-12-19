@@ -31,18 +31,21 @@
 </main>
 
 <style>
+  :global(:root) {
+    color-scheme: dark;
+  }
   :global(body) {
     font-family: system-ui, sans-serif;
     margin: 0;
-    color: #111;
-    background: #fff;
+    color: #e6e6e6;
+    background: #121212;
   }
   header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     padding: 12px 20px;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid #333;
     gap: 16px;
     flex-wrap: wrap;
   }
@@ -66,8 +69,10 @@
     width: 100%;
     max-width: 480px;
     padding: 8px;
-    border: 1px solid #bbb;
+    border: 1px solid #555;
     border-radius: 4px;
+    background: #1e1e1e;
+    color: #e6e6e6;
     box-sizing: border-box;
   }
   :global(button) {
@@ -80,8 +85,9 @@
     margin-top: 12px;
   }
   :global(button.secondary) {
-    background: #fff;
-    color: #111;
+    background: #2a2a2a;
+    color: #e6e6e6;
+    border-color: #555;
   }
   :global(table) {
     border-collapse: collapse;
@@ -90,14 +96,14 @@
   }
   :global(th),
   :global(td) {
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid #333;
     padding: 8px;
     text-align: left;
   }
   :global(.error) {
-    color: #b00020;
+    color: #ff8a80;
   }
   :global(.ok) {
-    color: #067d3b;
+    color: #81c784;
   }
 </style>
