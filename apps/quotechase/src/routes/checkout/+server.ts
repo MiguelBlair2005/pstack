@@ -1,0 +1,37 @@
+import { redirect } from "@sveltejs/kit";
+import { env } from "$env/dynamic/private";
+import { requireUser } from "$lib/auth";
+import type { RequestHandler } from "./$types";
+
+const POLAR_API = "https://sandbox-api.polar.sh";
+
+export const GET: RequestHandler = async (event) => {
+  requireUser(event);
+
+  const token = env.POLAR_ACCESS_TOKEN;
+  const organizationId = env.POLAR_ORGANIZATION_ID;
+  const productId = env.POLAR_PRODUCT_SOLO_ID;
+  if (!token || !organizationId || !productId) {
+    return new Response("Polar is not configured", { status: 503 });
+  }
+
+  const response = await fetch(`${POLAR_API}/v1/checkouts/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ organization_id: organizationId, products: [productId] }),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    console.log(`[polar] checkout failed (${response.status}): ${text.slice(0, 300)}`);
+    return new Response("Polar checkout failed", { status: 502 });
+  }
+  const checkout = JSON.parse(text) as { url?: string };
+  if (!checkout.url) {
+    console.log("[polar] checkout response had no url");
+    return new Response("Polar checkout failed", { status: 502 });
+  }
+  redirect(303, checkout.url);
+};
