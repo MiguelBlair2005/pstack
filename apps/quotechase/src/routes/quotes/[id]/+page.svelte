@@ -8,7 +8,7 @@
 <h1>{data.quote.job}</h1>
 <p>Customer: {data.quote.name} &lt;{data.quote.email}&gt;</p>
 <p>Amount: {data.amountFormatted}</p>
-<p>Quoted on: {data.quote.quoted_on}</p>
+<p>Quoted on: {data.quote.quotedOn}</p>
 <p>Status: <strong>{data.quote.status}</strong></p>
 
 <h2>Accept link</h2>
@@ -37,8 +37,8 @@
       {#each data.sends as send}
         <tr>
           <td>Day {send.step}</td>
-          <td>{send.resend_id}</td>
-          <td>{send.sent_at}</td>
+          <td>{send.resendId}</td>
+          <td>{send.sentAt}</td>
         </tr>
       {/each}
     </tbody>

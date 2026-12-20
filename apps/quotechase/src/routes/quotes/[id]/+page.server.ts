@@ -1,52 +1,51 @@
 import { error, redirect } from "@sveltejs/kit";
-import {
-  acceptTokenForQuote,
-  getQuoteById,
-  listSends,
-  markLost,
-  markWon,
-  regenerateAcceptToken,
-} from "$lib/db";
+import { api } from "../../../../convex/_generated/api";
+import { convexClient, type Id } from "$lib/convex";
+import { randomTokenHex } from "$lib/crypto";
 import { formatCents } from "$lib/domain";
-import type { Env } from "$lib/env";
 import type { Actions, PageServerLoad } from "./$types";
 
 async function loadQuote(event: Parameters<PageServerLoad>[0]) {
-  const env = event.platform?.env as Env;
   if (!event.locals.owner) redirect(303, "/login");
-  const id = Number(event.params.id);
-  if (!Number.isInteger(id) || id <= 0) error(404, "Quote not found");
-  const quote = await getQuoteById(env, id);
-  if (!quote || quote.owner_id !== event.locals.owner.id) error(404, "Quote not found");
-  return { env, quote };
+  const client = convexClient(event);
+  const id = event.params.id as Id<"quotes">;
+  let data;
+  try {
+    data = await client.query(api.quotes.getMine, { id });
+  } catch {
+    error(404, "Quote not found");
+  }
+  if (!data) error(404, "Quote not found");
+  return { client, ...data };
 }
 
 export const load: PageServerLoad = async (event) => {
-  const { env, quote } = await loadQuote(event);
-  const sends = await listSends(env, quote.id);
-  const token = await acceptTokenForQuote(env, quote);
+  const { quote, sends, acceptToken } = await loadQuote(event);
   return {
     quote,
-    amountFormatted: formatCents(quote.amount_cents),
+    amountFormatted: formatCents(quote.amountCents),
     sends,
-    acceptLink: `${event.url.origin}/accept/${token}`,
+    acceptLink: `${event.url.origin}/accept/${acceptToken}`,
   };
 };
 
 export const actions: Actions = {
   won: async (event) => {
-    const { env, quote } = await loadQuote(event);
-    await markWon(env, quote.id);
-    redirect(303, `/quotes/${quote.id}`);
+    const { client, quote } = await loadQuote(event);
+    await client.mutation(api.quotes.markWon, { id: quote._id });
+    redirect(303, `/quotes/${quote._id}`);
   },
   lost: async (event) => {
-    const { env, quote } = await loadQuote(event);
-    await markLost(env, quote.id);
-    redirect(303, `/quotes/${quote.id}`);
+    const { client, quote } = await loadQuote(event);
+    await client.mutation(api.quotes.markLost, { id: quote._id });
+    redirect(303, `/quotes/${quote._id}`);
   },
   regen: async (event) => {
-    const { env, quote } = await loadQuote(event);
-    const { acceptToken } = await regenerateAcceptToken(env, quote.id);
+    const { client, quote } = await loadQuote(event);
+    const { acceptToken } = await client.mutation(api.quotes.regenerateAcceptToken, {
+      id: quote._id,
+      salt: randomTokenHex(16),
+    });
     return { acceptLink: `${event.url.origin}/accept/${acceptToken}` };
   },
 };

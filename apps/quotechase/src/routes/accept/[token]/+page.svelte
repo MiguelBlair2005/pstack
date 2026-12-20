@@ -7,7 +7,7 @@
 
 {#if state === "confirm" && data.quote}
   <h1>Accept this quote?</h1>
-  <p>{data.quote.job} for {data.amountFormatted}, sent on {data.quote.quoted_on}.</p>
+  <p>{data.quote.job} for {data.amountFormatted}, sent on {data.quote.quotedOn}.</p>
   <form method="POST" action="?/confirm">
     <button type="submit">Accept quote</button>
   </form>

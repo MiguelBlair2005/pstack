@@ -1,14 +1,9 @@
 import { fail, redirect } from "@sveltejs/kit";
-import {
-  createQuote,
-  getSentSteps,
-  listOwnerQuotes,
-  totalOpenCents,
-  type Quote,
-} from "$lib/db";
+import { api } from "../../convex/_generated/api";
+import { convexClient } from "$lib/convex";
+import { randomTokenHex } from "$lib/crypto";
 import { formatCents, isISODate, isValidEmail, parseAmountToCents, todayISO } from "$lib/domain";
 import { parseQuotesCsv } from "$lib/csv";
-import type { Env } from "$lib/env";
 import type { Actions, PageServerLoad } from "./$types";
 
 function requireOwner(event: Parameters<PageServerLoad>[0]) {
@@ -17,29 +12,24 @@ function requireOwner(event: Parameters<PageServerLoad>[0]) {
 }
 
 export const load: PageServerLoad = async (event) => {
-  const env = event.platform?.env as Env;
-  const owner = requireOwner(event);
-  const quotes = await listOwnerQuotes(env, owner.id);
-  const withSteps = await Promise.all(
-    quotes.map(async (quote: Quote) => ({
-      ...quote,
-      amountFormatted: formatCents(quote.amount_cents),
-      sentSteps: await getSentSteps(env, quote.id),
-    })),
-  );
-  const totalCents = await totalOpenCents(env, owner.id);
+  requireOwner(event);
+  const client = convexClient(event);
+  const { quotes, totalOpenCents } = await client.query(api.quotes.listMine, {});
   return {
-    quotes: withSteps,
-    totalCents,
-    totalFormatted: formatCents(totalCents),
+    quotes: quotes.map((quote) => ({
+      ...quote,
+      amountFormatted: formatCents(quote.amountCents),
+    })),
+    totalCents: totalOpenCents,
+    totalFormatted: formatCents(totalOpenCents),
     today: todayISO(),
   };
 };
 
 export const actions: Actions = {
   create: async (event) => {
-    const env = event.platform?.env as Env;
-    const owner = requireOwner(event);
+    requireOwner(event);
+    const client = convexClient(event);
     const data = await event.request.formData();
     const name = String(data.get("name") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
@@ -55,18 +45,19 @@ export const actions: Actions = {
     if (!isISODate(quotedOn)) errors.push("Date must be YYYY-MM-DD.");
     if (errors.length > 0) return fail(400, { createError: errors.join(" ") });
 
-    const { quote } = await createQuote(env, owner.id, {
+    const { id } = await client.mutation(api.quotes.create, {
       name,
       email,
       amountCents: amountCents as number,
       job,
       quotedOn,
+      salt: randomTokenHex(16),
     });
-    redirect(303, `/quotes/${quote.id}`);
+    redirect(303, `/quotes/${id}`);
   },
   import: async (event) => {
-    const env = event.platform?.env as Env;
-    const owner = requireOwner(event);
+    requireOwner(event);
+    const client = convexClient(event);
     const data = await event.request.formData();
     const file = data.get("csv");
     let text = "";
@@ -79,7 +70,14 @@ export const actions: Actions = {
     const parsed = parseQuotesCsv(text);
     let imported = 0;
     for (const quote of parsed.quotes) {
-      await createQuote(env, owner.id, quote);
+      await client.mutation(api.quotes.create, {
+        name: quote.name,
+        email: quote.email,
+        amountCents: quote.amountCents,
+        job: quote.job,
+        quotedOn: quote.quotedOn,
+        salt: randomTokenHex(16),
+      });
       imported++;
     }
     return { imported, importErrors: parsed.errors };

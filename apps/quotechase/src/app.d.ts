@@ -1,4 +1,4 @@
-import type { Owner } from "$lib/db";
+import type { Owner } from "$lib/convex";
 import type { Env } from "$lib/env";
 import type { AuthKitAuth } from "$lib/auth";
 

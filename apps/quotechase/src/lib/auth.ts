@@ -11,7 +11,8 @@ import {
   type AuthKitConfig,
   type HeadersBag,
 } from "@workos/authkit-session";
-import { ensureOwnerForEmail, type Owner } from "$lib/db";
+import { convexClient } from "$lib/convex";
+import { api } from "../../convex/_generated/api";
 import type { Env } from "$lib/env";
 import { env as privateEnv } from "$env/dynamic/private";
 
@@ -124,14 +125,11 @@ export function requireUser(event: RequestEvent): SessionUser {
 async function populateOwner(event: RequestEvent): Promise<void> {
   event.locals.owner = null;
   const user = getSessionUser(event);
-  const env = event.platform?.env as Env | undefined;
-  if (!user || !env) return;
+  if (!user || !event.locals.auth?.accessToken) return;
   try {
-    event.locals.owner = await ensureOwnerForEmail(
-      env,
-      user.email,
-      user.firstName || user.lastName ? user.name : "",
-    );
+    event.locals.owner = await convexClient(event).mutation(api.owners.ensureOwner, {
+      name: user.firstName || user.lastName ? user.name : "",
+    });
   } catch (error) {
     console.log(
       `[auth] owner mapping failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -282,5 +280,3 @@ export async function signOut(event: RequestEvent): Promise<never> {
   event.cookies.delete("qc_session", { path: "/" });
   redirect(303, "/login");
 }
-
-export type { Owner };

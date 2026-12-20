@@ -60,10 +60,10 @@
   <tbody>
     {#each data.quotes as quote}
       <tr>
-        <td><a href="/quotes/{quote.id}">{quote.name}</a><br />{quote.email}</td>
+        <td><a href="/quotes/{quote._id}">{quote.name}</a><br />{quote.email}</td>
         <td>{quote.job}</td>
         <td>{quote.amountFormatted}</td>
-        <td>{quote.quoted_on}</td>
+        <td>{quote.quotedOn}</td>
         <td>{quote.status}</td>
         <td>{quote.sentSteps.length > 0 ? quote.sentSteps.join(", ") : "none"}</td>
       </tr>
