@@ -1,11 +1,13 @@
 import type { Owner } from "$lib/db";
 import type { Env } from "$lib/env";
+import type { AuthKitAuth } from "$lib/auth";
 
 declare global {
   namespace App {
     interface Error {}
     interface Locals {
       owner: Owner | null;
+      auth: AuthKitAuth;
     }
     interface PageData {
       owner: { email: string; name: string } | null;

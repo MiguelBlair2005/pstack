@@ -74,6 +74,27 @@ export async function createOwner(
   return owner;
 }
 
+export async function ensureOwnerForEmail(
+  env: Env,
+  email: string,
+  name: string,
+): Promise<Owner> {
+  const normalized = email.trim().toLowerCase();
+  const existing = await getOwnerByEmail(env, normalized);
+  if (existing) return existing;
+  try {
+    return await createOwner(env, {
+      email: normalized,
+      name: name.trim(),
+      passwordHash: "",
+    });
+  } catch {
+    const raced = await getOwnerByEmail(env, normalized);
+    if (raced) return raced;
+    throw new Error("Owner mapping insert failed");
+  }
+}
+
 export async function updateOwnerSettings(
   env: Env,
   ownerId: number,
@@ -90,31 +111,6 @@ export async function updateOwnerSettings(
       .bind(settings.fromName, settings.fromEmail, ownerId)
       .run();
   }
-}
-
-export async function createSession(env: Env, ownerId: number): Promise<string> {
-  const token = randomTokenHex(32);
-  const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  await env.DB.prepare(
-    "INSERT INTO sessions (id, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(token, ownerId, nowISO(), expires)
-    .run();
-  return token;
-}
-
-export async function getSessionOwner(env: Env, token: string): Promise<Owner | null> {
-  const row = await env.DB.prepare(
-    `SELECT o.* FROM sessions s JOIN owners o ON o.id = s.owner_id
-     WHERE s.id = ? AND s.expires_at > ?`,
-  )
-    .bind(token, nowISO())
-    .first<Owner>();
-  return row ?? null;
-}
-
-export async function deleteSession(env: Env, token: string): Promise<void> {
-  await env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(token).run();
 }
 
 async function mintAcceptToken(env: Env): Promise<{ salt: string; token: string; hash: string }> {

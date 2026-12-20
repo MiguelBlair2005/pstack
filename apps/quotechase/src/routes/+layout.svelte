@@ -18,10 +18,9 @@
       <form method="POST" action="/logout" style="display:inline">
         <button type="submit">Logout</button>
       </form>
-    {:else if data.hasOwner}
-      <a href="/login">Login</a>
     {:else}
-      <a href="/setup">Set up owner</a>
+      <a href="/login">Login</a>
+      <a href="/setup">Sign up</a>
     {/if}
   </nav>
 </header>

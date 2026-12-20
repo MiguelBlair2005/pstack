@@ -3,6 +3,10 @@ export interface Env {
   QUOTECHASE_DRY_RUN?: string;
   QUOTECHASE_BASE_URL?: string;
   QUOTECHASE_TOKEN_SECRET?: string;
+  WORKOS_CLIENT_ID?: string;
+  WORKOS_API_KEY?: string;
+  WORKOS_COOKIE_PASSWORD?: string;
+  WORKOS_REDIRECT_URI?: string;
 }
 
 export function tokenSecret(env: Env): string {

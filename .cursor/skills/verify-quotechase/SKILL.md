@@ -21,14 +21,14 @@ The script does all of this itself. Launch means: build the app (`bun run build`
 
 Ready means usable. The setup page rendering is not enough. The script proves usability by completing setup, which writes the owner row and a session cookie. A run that cannot finish setup is not ready.
 
-The app has no seed owner. An empty local database redirects `/` to `/setup`. That is the correct first state.
+The app has no seed owner. An empty local database redirects `/` to `/login`. That is the correct first state.
 
 ## Doctor
 
 One read-only check, run before driving and whenever anything looks off:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8787/setup
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8787/login
 ```
 
 200 means this instance is worth driving. Anything else means the instance is not ours, is down, or already has an owner. Stop and check the port before continuing.
@@ -37,7 +37,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8787/setup
 
 HTTP form posts only. No browser needed. Every form field name below is real, from `apps/quotechase/src/routes`. Every POST needs an `Origin: http://localhost:8787` header. SvelteKit rejects cross-site form posts with 403 when Origin is missing. Live proof run, 2026-12-16: a post without it returned 403, with it returned 200. The confirm post also needs a form body. An empty body returns 415.
 
-1. Setup. `POST /setup` with `name`, `email`, `password` (8 characters minimum). Expect a 303 to `/` and a `qc_session` cookie.
+1. Auth. Sign in runs through WorkOS AuthKit. `GET /login` shows a `Sign in with WorkOS` button. `POST /login` (or `POST /setup` for sign up) returns a 302 to `https://api.workos.com/user_management/authorize?...&redirect_uri=http%3A%2F%2Flocalhost%3A8787%2Fcallback`. The callback `GET /callback` seals a `wos-session` cookie and redirects to `/`. The local callback must be registered in the WorkOS dashboard, otherwise WorkOS answers `Invalid Redirect URI` and nothing downstream can run. With a real session cookie, export `QC_WOS_SESSION='wos-session=<value>'` and the proof script runs the remaining sections.
 2. Add quote. `POST /?/create` with `name`, `email`, `amount`, `job`, `quoted_on` (YYYY-MM-DD). Expect a 303 to `/quotes/<id>`. The quote detail page shows the accept link and the send log.
 3. CSV import. `POST /?/import` multipart with field `csv`. Header row required. Columns `name, email, amount, job, date`. Expect `Imported N quotes.` plus per row errors for bad rows.
 4. Scheduled sends. `GET /__scheduled` triggers the real cron handler (wrangler `--test-scheduled`). In dry run mode each send logs `[dry-run] resend=dryrun_...` with the full payload and the worker logs one `QUOTECHASE_CRON_RESULT` line.
@@ -73,6 +73,7 @@ Two instances can run side by side. Each wrangler dev owns its port and its loca
 
 ## Gotchas
 
+- WORKOS_CALLBACK_UNREGISTERED. WorkOS only redirects to registered URIs. `http://localhost:8787/callback` must be added in the WorkOS dashboard (Authentication > Redirects) or sign-in ends on `Invalid Redirect URI` and every signed-in section is blocked. Production keeps `https://quotechase.com/callback`.
 - `QUOTECHASE_TOKEN_SECRET` must be set or accept links and quote creation throw. The script passes it with `--var`.
 - `wrangler.jsonc` carries a placeholder zero `database_id`. Local runs ignore it. A remote deploy needs a real D1 created first. Local verification never touches the remote database.
 - Backdated quotes get multiple steps in one cron run, sent in ascending order, each recorded before the next. Day 7 never sends before day 2 is recorded. Expiry to `expired` happens on a later pass after the day 14 send is recorded.
