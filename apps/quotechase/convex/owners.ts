@@ -2,26 +2,24 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-async function identityEmail(ctx: QueryCtx | MutationCtx): Promise<string> {
+// WorkOS's default access token carries `sub` but no email claim, so the
+// stable owner key is the subject.
+async function identitySubject(ctx: QueryCtx | MutationCtx): Promise<string> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new Error("Unauthenticated");
-  if (!identity.email) throw new Error("WorkOS identity has no email claim");
-  return normalizeEmail(identity.email);
+  if (!identity.subject) throw new Error("identity has no subject claim");
+  return identity.subject;
 }
 
 // Queries cannot write, so they resolve an existing owner and fail loudly if
 // the request hook has not created it yet.
 export async function ownerForQuery(ctx: QueryCtx): Promise<Doc<"owners">> {
-  const email = await identityEmail(ctx);
+  const subject = await identitySubject(ctx);
   const owner = await ctx.db
     .query("owners")
-    .withIndex("by_email", (q) => q.eq("email", email))
+    .withIndex("by_subject", (q) => q.eq("subject", subject))
     .unique();
-  if (!owner) throw new Error(`No owner row for ${email}`);
+  if (!owner) throw new Error(`No owner row for ${subject}`);
   return owner;
 }
 
@@ -32,14 +30,15 @@ export async function ownerForMutation(
   ctx: MutationCtx,
   name = "",
 ): Promise<Doc<"owners">> {
-  const email = await identityEmail(ctx);
+  const subject = await identitySubject(ctx);
   const existing = await ctx.db
     .query("owners")
-    .withIndex("by_email", (q) => q.eq("email", email))
+    .withIndex("by_subject", (q) => q.eq("subject", subject))
     .unique();
   if (existing) return existing;
   const id = await ctx.db.insert("owners", {
-    email,
+    subject,
+    email: "",
     name: name.trim(),
     resendApiKey: "",
     fromName: "",
@@ -57,10 +56,10 @@ export const getOwner = query({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity || !identity.email) return null;
+    if (!identity || !identity.subject) return null;
     return ctx.db
       .query("owners")
-      .withIndex("by_email", (q) => q.eq("email", normalizeEmail(identity.email as string)))
+      .withIndex("by_subject", (q) => q.eq("subject", identity.subject as string))
       .unique();
   },
 });

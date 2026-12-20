@@ -12,12 +12,13 @@ export const chaseStep = v.union(v.literal(2), v.literal(7), v.literal(14));
 
 export default defineSchema({
   owners: defineTable({
+    subject: v.string(),
     email: v.string(),
     name: v.string(),
     resendApiKey: v.string(),
     fromName: v.string(),
     fromEmail: v.string(),
-  }).index("by_email", ["email"]),
+  }).index("by_subject", ["subject"]),
 
   quotes: defineTable({
     ownerId: v.id("owners"),
