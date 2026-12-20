@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # QuoteChase verification proof.
-# Builds the app, applies the schema to a throwaway local D1, starts wrangler dev
-# in dry run mode, proves the WorkOS auth entry points, then drives dashboard,
-# add quote, scheduled sends, accept and CSV import when a real WorkOS session
-# is available. Captures evidence to /tmp/opencode/verify-quotechase/, then
-# cleans up.
+# Builds the app, starts wrangler dev in dry run mode against the Convex dev
+# deployment, proves the WorkOS auth entry points, then drives dashboard,
+# add quote, Convex cron sends, accept and CSV import when a real WorkOS
+# session is available. Captures evidence to /tmp/opencode/verify-quotechase/,
+# then cleans up.
 #
 # Exit codes: 0 = every section ran and passed. 2 = auth sections passed but the
 # signed-in sections were blocked because the local WorkOS callback
@@ -51,9 +51,11 @@ WORKOS_API_KEY="${WORKOS_API_KEY:-$(read_env WORKOS_API_KEY)}"
 WORKOS_COOKIE_PASSWORD="${WORKOS_COOKIE_PASSWORD:-$(read_env WORKOS_COOKIE_PASSWORD)}"
 WORKOS_REDIRECT_URI="${WORKOS_REDIRECT_URI:-$(read_env WORKOS_REDIRECT_URI)}"
 WORKOS_REDIRECT_URI="${WORKOS_REDIRECT_URI:-$BASE/callback}"
+PUBLIC_CONVEX_URL="${PUBLIC_CONVEX_URL:-$(read_env PUBLIC_CONVEX_URL)}"
 [ -n "$WORKOS_CLIENT_ID" ] || fail "WORKOS_CLIENT_ID missing from .env.local"
 [ -n "$WORKOS_API_KEY" ] || fail "WORKOS_API_KEY missing from .env.local"
 [ -n "$WORKOS_COOKIE_PASSWORD" ] || fail "WORKOS_COOKIE_PASSWORD missing from .env.local"
+[ -n "$PUBLIC_CONVEX_URL" ] || fail "PUBLIC_CONVEX_URL missing from .env.local"
 
 echo "=== build ===" >> "$OUT"
 bun run build >> "$OUT" 2>&1 || fail "BUILD"
@@ -62,20 +64,16 @@ echo "build ok" >> "$OUT"
 echo "=== unit tests ===" >> "$OUT"
 bun run test >> "$OUT" 2>&1 || fail "UNIT TESTS"
 
-rm -rf .wrangler/state
-bunx wrangler d1 execute DB --local --file=schema.sql --persist-to=.wrangler/state >> "$OUT" 2>&1 \
-  || fail "SCHEMA"
-echo "schema applied to local D1" >> "$OUT"
+echo "=== convex deploy ===" >> "$OUT"
+bunx convex dev --once >> "$OUT" 2>&1 || fail "CONVEX DEPLOY"
 
-bunx wrangler dev --local --port "$PORT" --test-scheduled \
-  --var QUOTECHASE_DRY_RUN:1 \
-  --var QUOTECHASE_TOKEN_SECRET:verify-local-secret \
-  --var QUOTECHASE_BASE_URL:"$BASE" \
+bunx wrangler dev --local --port "$PORT" \
+  --var PUBLIC_CONVEX_URL:"$PUBLIC_CONVEX_URL" \
   --var WORKOS_CLIENT_ID:"$WORKOS_CLIENT_ID" \
   --var WORKOS_API_KEY:"$WORKOS_API_KEY" \
   --var WORKOS_COOKIE_PASSWORD:"$WORKOS_COOKIE_PASSWORD" \
   --var WORKOS_REDIRECT_URI:"$WORKOS_REDIRECT_URI" \
-  --persist-to=.wrangler/state >> "$WORKER_LOG" 2>&1 &
+  >> "$WORKER_LOG" 2>&1 &
 SERVER_PID=$!
 
 READY=""
@@ -155,7 +153,9 @@ if [ -z "${QC_WOS_SESSION:-}" ]; then
   echo "  Production keeps https://quotechase.com/callback." >> "$OUT"
   echo "  After that, sign in, copy the wos-session cookie value, then rerun:" >> "$OUT"
   echo "    QC_WOS_SESSION='wos-session=<value>' bash .cursor/skills/verify-quotechase/scripts/proof.sh" >> "$OUT"
-  echo "  Sections not run: settings, add quotes, scheduled sends, accept link, CSV import, dashboard total." >> "$OUT"
+  echo "  Sections not run: settings, add quotes, Convex cron sends, accept link, CSV import, dashboard total." >> "$OUT"
+  echo "  The Convex cron itself is proven without a session in the migration transcript:" >> "$OUT"
+  echo "    bunx convex run cron:runDueChases" >> "$OUT"
   echo "=== proof PARTIAL (auth entry points proven) ===" >> "$OUT"
   cat "$OUT"
   exit 2
@@ -175,6 +175,7 @@ CODE=$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/settings"
 echo "POST /settings -> $CODE" >> "$OUT"
 
 echo "=== 7. add four quotes: 3d, 8d, 15d ago, fresh ===" >> "$OUT"
+QUOTE1_PATH=""
 for ROW in \
   "Alice Anderson|alice@example.com|1000.00|Water heater install|$D3" \
   "Bob Brown|bob@example.com|2500.50|Roof repair|$D8" \
@@ -184,46 +185,47 @@ do
   IFS='|' read -r NAME EMAIL AMOUNT JOB QDATE <<EOF
 $ROW
 EOF
-  CODE=$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/?/create" -H "Origin: $BASE" \
+  CODE=$(curl -s -b "$JAR" -D "$OUT_DIR/create-headers.txt" -o /dev/null -w '%{http_code}' -X POST "$BASE/?/create" -H "Origin: $BASE" \
     --data-urlencode "name=$NAME" \
     --data-urlencode "email=$EMAIL" \
     --data-urlencode "amount=$AMOUNT" \
     --data-urlencode "job=$JOB" \
     --data-urlencode "quoted_on=$QDATE")
-  echo "create $NAME -> $CODE" >> "$OUT"
+  LOCATION=$(grep -i '^location:' "$OUT_DIR/create-headers.txt" | sed 's/^[Ll]ocation: //' | tr -d '\r')
+  if [ -z "$QUOTE1_PATH" ]; then QUOTE1_PATH="$LOCATION"; fi
+  echo "create $NAME -> $CODE Location: $LOCATION" >> "$OUT"
 done
+[ -n "$QUOTE1_PATH" ] || fail "no quote was created"
+QUOTE1_ID=$(basename "$QUOTE1_PATH")
+echo "first quote: $QUOTE1_PATH" >> "$OUT"
 
-echo "=== 8. scheduled run 1 ===" >> "$OUT"
-curl -s -o /dev/null "$BASE/__scheduled"
-sleep 3
-grep "QUOTECHASE_CRON_RESULT" "$WORKER_LOG" | tail -1 >> "$OUT" || true
-grep -c "\[dry-run\]" "$WORKER_LOG" >> "$OUT" || echo "0 dry-run lines" >> "$OUT"
-
-echo "--- sends in DB after run 1 ---" >> "$OUT"
-bunx wrangler d1 execute DB --local --persist-to=.wrangler/state \
-  --command "SELECT quote_id, step, resend_id FROM sends ORDER BY quote_id, step;" >> "$OUT" 2>&1 || true
+echo "=== 8. Convex cron dry run ===" >> "$OUT"
+echo "Convex deployment env must carry QUOTECHASE_DRY_RUN=1, QUOTECHASE_BASE_URL and QUOTECHASE_TOKEN_SECRET." >> "$OUT"
+bunx convex run cron:runDueChases >> "$OUT" 2>&1 || fail "CONVEX CRON"
+if grep -q "$QUOTE1_ID" "$OUT"; then
+  echo "cron summary mentions $QUOTE1_ID" >> "$OUT"
+else
+  echo "note: $QUOTE1_ID not in the first cron summary; check the deployment env and dates" >> "$OUT"
+fi
+echo "--- sends in Convex after run 1 ---" >> "$OUT"
+bunx convex run sends:listAll >> "$OUT" 2>&1 || true
 
 echo "=== 9. accept quote 1 through its public link ===" >> "$OUT"
-ACCEPT_LINK=$(curl -s -b "$JAR" "$BASE/quotes/1" | grep -o "http://localhost:$PORT/accept/[0-9a-f]*" | head -1)
+ACCEPT_LINK=$(curl -s -b "$JAR" "$BASE$QUOTE1_PATH" | grep -o "http://localhost:$PORT/accept/[0-9a-f]*" | head -1)
 echo "accept link for quote 1: $ACCEPT_LINK" >> "$OUT"
 CODE=$(curl -s -c "$JAR2" -o "$OUT_DIR/accept-page.html" -w '%{http_code}' "$ACCEPT_LINK")
 echo "GET accept page -> $CODE" >> "$OUT"
 grep -o "Accept this quote?" "$OUT_DIR/accept-page.html" | head -1 >> "$OUT" || true
-curl -s -b "$JAR2" -o "$OUT_DIR/accept-result.html" -w '%{http_code}' -X POST "$ACCEPT_LINK?/confirm" -H "Origin: $BASE" --data-urlencode "confirm=1" >> "$OUT" 2>&1 || true
+curl -s -b "$JAR2" -o "$OUT_DIR/accept-result.html" -w '%{http_code}' -X POST "$ACCEPT_LINK?/confirm" -H "Origin: $BASE" -H "Accept: text/html" --data-urlencode "confirm=1" >> "$OUT" 2>&1 || true
 echo "" >> "$OUT"
 grep -o '"won"' "$OUT_DIR/accept-result.html" | head -1 >> "$OUT" || true
-grep "won-notice" "$WORKER_LOG" | tail -1 >> "$OUT" || true
 
-echo "=== 10. scheduled run 2 ===" >> "$OUT"
-curl -s -o /dev/null "$BASE/__scheduled"
-sleep 3
-grep "QUOTECHASE_CRON_RESULT" "$WORKER_LOG" | tail -1 >> "$OUT" || true
-echo "--- sends for accepted quote 1 (must be step 2 only) ---" >> "$OUT"
-bunx wrangler d1 execute DB --local --persist-to=.wrangler/state \
-  --command "SELECT quote_id, step, resend_id FROM sends WHERE quote_id = 1 ORDER BY step;" >> "$OUT" 2>&1 || true
-echo "--- quote statuses after run 2 ---" >> "$OUT"
-bunx wrangler d1 execute DB --local --persist-to=.wrangler/state \
-  --command "SELECT id, name, status FROM quotes ORDER BY id;" >> "$OUT" 2>&1 || true
+echo "=== 10. Convex cron dry run 2 (accepted quote sends nothing new) ===" >> "$OUT"
+bunx convex run cron:runDueChases >> "$OUT" 2>&1 || fail "CONVEX CRON 2"
+echo "--- sends in Convex after run 2 ---" >> "$OUT"
+bunx convex run sends:listAll >> "$OUT" 2>&1 || true
+echo "--- quote 1 detail page (status and send log) ---" >> "$OUT"
+curl -s -b "$JAR" "$BASE$QUOTE1_PATH" | grep -o "Status: <strong>[a-z]*</strong>\|Day [0-9]*" >> "$OUT" || true
 
 echo "=== 11. dashboard total after accept and expiry ===" >> "$OUT"
 curl -s -b "$JAR" "$BASE/" | grep -o "Total dollars in open quotes: [^(]*([^)]*)" >> "$OUT" || true

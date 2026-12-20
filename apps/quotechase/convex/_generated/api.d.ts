@@ -15,7 +15,6 @@ import type * as crypto from "../crypto.js";
 import type * as domain from "../domain.js";
 import type * as email from "../email.js";
 import type * as owners from "../owners.js";
-import type * as proof from "../proof.js";
 import type * as quotes from "../quotes.js";
 import type * as sends from "../sends.js";
 
@@ -33,7 +32,6 @@ declare const fullApi: ApiFromModules<{
   domain: typeof domain;
   email: typeof email;
   owners: typeof owners;
-  proof: typeof proof;
   quotes: typeof quotes;
   sends: typeof sends;
 }>;

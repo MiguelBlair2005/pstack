@@ -1,5 +1,12 @@
 import { isISODate, isValidEmail, parseAmountToCents, type QuoteStatus } from "./domain";
-import type { NewQuote } from "./db";
+
+export interface NewQuote {
+  name: string;
+  email: string;
+  amountCents: number;
+  job: string;
+  quotedOn: string;
+}
 
 export interface CsvResult {
   quotes: NewQuote[];
