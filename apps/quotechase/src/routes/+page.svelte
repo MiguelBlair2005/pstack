@@ -1,72 +1,100 @@
 <script lang="ts">
   import type { ActionData, PageData } from "./$types";
+  import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
+  import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
+  import * as Table from "$lib/components/ui/table/index.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>
 
-<h1>Dashboard</h1>
-<p style="font-size: 28px; margin: 8px 0">
-  <strong>{data.totalFormatted}</strong> in open quotes
+<h1 class="text-2xl font-semibold">Dashboard</h1>
+<p class="mt-2 text-3xl font-bold">{data.totalFormatted} in open quotes</p>
+<p class="text-sm text-muted-foreground">
+  Total dollars in open quotes: {data.totalFormatted} ({data.totalCents} cents)
 </p>
-<p>Total dollars in open quotes: {data.totalFormatted} ({data.totalCents} cents)</p>
 
-<h2>Add a quote</h2>
-{#if form?.createError}<p class="error">{form.createError}</p>{/if}
-<form method="POST" action="?/create">
-  <label for="name">Customer name</label>
-  <input id="name" name="name" required />
-  <label for="email">Customer email</label>
-  <input id="email" name="email" type="email" required />
-  <label for="amount">Amount (dollars)</label>
-  <input id="amount" name="amount" required placeholder="1200.00" />
-  <label for="job">Job description</label>
-  <input id="job" name="job" required />
-  <label for="quoted_on">Quote date</label>
-  <input id="quoted_on" name="quoted_on" type="date" value={data.today} required />
-  <br />
-  <button type="submit">Add quote</button>
-</form>
+<Card class="mt-6">
+  <CardHeader><CardTitle>Add a quote</CardTitle></CardHeader>
+  <CardContent>
+    {#if form?.createError}<p class="mb-2 text-destructive">{form.createError}</p>{/if}
+    <form method="POST" action="?/create" class="grid max-w-md gap-3">
+      <div class="grid gap-1.5">
+        <Label for="name">Customer name</Label>
+        <Input id="name" name="name" required />
+      </div>
+      <div class="grid gap-1.5">
+        <Label for="email">Customer email</Label>
+        <Input id="email" name="email" type="email" required />
+      </div>
+      <div class="grid gap-1.5">
+        <Label for="amount">Amount (dollars)</Label>
+        <Input id="amount" name="amount" required placeholder="1200.00" />
+      </div>
+      <div class="grid gap-1.5">
+        <Label for="job">Job description</Label>
+        <Input id="job" name="job" required />
+      </div>
+      <div class="grid gap-1.5">
+        <Label for="quoted_on">Quote date</Label>
+        <Input id="quoted_on" name="quoted_on" type="date" value={data.today} required />
+      </div>
+      <div><Button type="submit">Add quote</Button></div>
+    </form>
+  </CardContent>
+</Card>
 
-<h2>Import quotes CSV</h2>
-<p>Header row required. Columns: name, email, amount, job or job_description, date or quoted_on.</p>
-{#if form?.importErrors && form.importErrors.length > 0}
-  <p class="error">Import errors:</p>
-  <ul>
-    {#each form.importErrors as error}<li class="error">{error}</li>{/each}
-  </ul>
-{/if}
-{#if form?.imported !== undefined && form.imported !== null}
-  <p class="ok">Imported {form.imported} quotes.</p>
-{/if}
-<form method="POST" action="?/import" enctype="multipart/form-data">
-  <label for="csv">CSV file</label>
-  <input id="csv" name="csv" type="file" accept=".csv,text/csv" />
-  <br />
-  <button class="secondary" type="submit">Import CSV</button>
-</form>
+<Card class="mt-6">
+  <CardHeader><CardTitle>Import quotes CSV</CardTitle></CardHeader>
+  <CardContent>
+    <p class="text-sm text-muted-foreground">
+      Header row required. Columns: name, email, amount, job or job_description, date or quoted_on.
+    </p>
+    {#if form?.importErrors && form.importErrors.length > 0}
+      <p class="mt-2 text-destructive">Import errors:</p>
+      <ul class="list-disc pl-5 text-sm text-destructive">
+        {#each form.importErrors as error}<li>{error}</li>{/each}
+      </ul>
+    {/if}
+    {#if form?.imported !== undefined && form?.imported !== null}
+      <p class="mt-2 text-sm text-emerald-400">Imported {form.imported} quotes.</p>
+    {/if}
+    <form method="POST" action="?/import" enctype="multipart/form-data" class="mt-3 grid max-w-md gap-3">
+      <div class="grid gap-1.5">
+        <Label for="csv">CSV file</Label>
+        <Input id="csv" name="csv" type="file" accept=".csv,text/csv" />
+      </div>
+      <div><Button type="submit" variant="secondary">Import CSV</Button></div>
+    </form>
+  </CardContent>
+</Card>
 
-<h2>Quotes</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Customer</th>
-      <th>Job</th>
-      <th>Amount</th>
-      <th>Quoted on</th>
-      <th>Status</th>
-      <th>Sent steps</th>
-    </tr>
-  </thead>
-  <tbody>
+<h2 class="mt-8 text-xl font-semibold">Quotes</h2>
+<Table.Root class="mt-3">
+  <Table.Header>
+    <Table.Row>
+      <Table.Head>Customer</Table.Head>
+      <Table.Head>Job</Table.Head>
+      <Table.Head>Amount</Table.Head>
+      <Table.Head>Quoted on</Table.Head>
+      <Table.Head>Status</Table.Head>
+      <Table.Head>Sent steps</Table.Head>
+    </Table.Row>
+  </Table.Header>
+  <Table.Body>
     {#each data.quotes as quote}
-      <tr>
-        <td><a href="/quotes/{quote._id}">{quote.name}</a><br />{quote.email}</td>
-        <td>{quote.job}</td>
-        <td>{quote.amountFormatted}</td>
-        <td>{quote.quotedOn}</td>
-        <td>{quote.status}</td>
-        <td>{quote.sentSteps.length > 0 ? quote.sentSteps.join(", ") : "none"}</td>
-      </tr>
+      <Table.Row>
+        <Table.Cell>
+          <a class="underline" href="/quotes/{quote.id}">{quote.name}</a><br />
+          <span class="text-xs text-muted-foreground">{quote.email}</span>
+        </Table.Cell>
+        <Table.Cell>{quote.job}</Table.Cell>
+        <Table.Cell>{quote.amountFormatted}</Table.Cell>
+        <Table.Cell>{quote.quoted_on}</Table.Cell>
+        <Table.Cell>{quote.status}</Table.Cell>
+        <Table.Cell>{quote.sentSteps.length > 0 ? quote.sentSteps.join(", ") : "none"}</Table.Cell>
+      </Table.Row>
     {/each}
-  </tbody>
-</table>
+  </Table.Body>
+</Table.Root>
