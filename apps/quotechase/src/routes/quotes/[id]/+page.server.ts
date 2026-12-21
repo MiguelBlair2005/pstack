@@ -1,8 +1,10 @@
 import { error, redirect } from "@sveltejs/kit";
+import { env } from "$env/dynamic/private";
 import { api } from "../../../../convex/_generated/api";
 import { convexClient, type Id } from "$lib/convex";
 import { randomTokenHex } from "$lib/crypto";
 import { formatCents } from "$lib/domain";
+import { acceptBaseUrl } from "$lib/links";
 import type { Actions, PageServerLoad } from "./$types";
 
 async function loadQuote(event: Parameters<PageServerLoad>[0]) {
@@ -25,7 +27,7 @@ export const load: PageServerLoad = async (event) => {
     quote,
     amountFormatted: formatCents(quote.amountCents),
     sends,
-    acceptLink: `${event.url.origin}/accept/${acceptToken}`,
+    acceptLink: `${acceptBaseUrl(event.url.origin, env.QUOTECHASE_BASE_URL)}/accept/${acceptToken}`,
   };
 };
 
@@ -46,6 +48,6 @@ export const actions: Actions = {
       id: quote._id,
       salt: randomTokenHex(16),
     });
-    return { acceptLink: `${event.url.origin}/accept/${acceptToken}` };
+    return { acceptLink: `${acceptBaseUrl(event.url.origin, env.QUOTECHASE_BASE_URL)}/accept/${acceptToken}` };
   },
 };
