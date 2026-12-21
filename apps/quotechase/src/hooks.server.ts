@@ -20,5 +20,26 @@ const guard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-export const handle = sequence(Sentry.sentryHandle(), guard, handleAuth);
+// No CSP here on purpose: SvelteKit inlines hydration data and styles, and a
+// wrong CSP silently breaks the app. These headers are safe for every route.
+const securityHeaders: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+};
+
+export const handle = sequence(
+  Sentry.sentryHandle(),
+  securityHeaders,
+  guard,
+  handleAuth,
+);
 export const handleError = Sentry.handleErrorWithSentry();

@@ -49,6 +49,10 @@ const ALIASES: Record<string, string[]> = {
   date: ["date", "quoted_on", "quote_date"],
 };
 
+// The import runs as one Convex mutation, which caps reads and writes per
+// transaction. 500 rows stays well inside the limits with room for the send log.
+export const MAX_IMPORT_ROWS = 500;
+
 export function parseQuotesCsv(text: string): CsvResult {
   const errors: string[] = [];
   const quotes: NewQuote[] = [];
@@ -88,6 +92,10 @@ export function parseQuotesCsv(text: string): CsvResult {
     if (rowErrors.length > 0) {
       errors.push(`Row ${rowNumber}: ${rowErrors.join("; ")}`);
       continue;
+    }
+    if (quotes.length >= MAX_IMPORT_ROWS) {
+      errors.push(`Import stops at ${MAX_IMPORT_ROWS} rows. Split the file and import the rest.`);
+      break;
     }
     quotes.push({ name, email, amountCents: amountCents as number, job, quotedOn: date });
   }

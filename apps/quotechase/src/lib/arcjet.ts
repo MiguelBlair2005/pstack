@@ -34,7 +34,16 @@ a{color:#81c784}</style></head>
 export async function protectPublic(event: RequestEvent): Promise<Response | null> {
   if (!env.ARCJET_KEY) return null;
   const guard = event.url.pathname.startsWith("/accept/") ? acceptGuard : checkoutGuard;
-  const decision = await guard.protect(event, { requested: 1 });
+  let decision;
+  try {
+    decision = await guard.protect(event, { requested: 1 });
+  } catch (error) {
+    // Fail open: an Arcjet outage must never block a customer's accept link.
+    console.log(
+      `[arcjet] protect failed, allowing request: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return null;
+  }
   if (decision.isDenied()) {
     if (decision.reason.isRateLimit()) {
       return deniedPage(
