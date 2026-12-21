@@ -81,6 +81,7 @@ Two instances can run side by side. Each wrangler dev owns its port. Use a diffe
 - Convex holds owners, quotes and sends. Use `bunx convex run sends:listAll` and the quote detail page instead of a local database shell.
 - Backdated quotes get multiple steps in one cron run, sent in ascending order, each recorded before the next. Day 7 never sends before day 2 is recorded. Expiry to `expired` happens on a later pass after the day 14 send is recorded.
 - Replies land in the owner's inbox. The app stops a sequence on accept or on a manual won mark, not on a seen reply. Do not write a proof that expects reply detection.
+- `/checkout` is owner-only and covered by the harness as "no session redirects to /login". Signed-in checkout is manual, because it opens the Polar sandbox checkout page.
 - The action names for posts matter. Create is `?/create`, import is `?/import`, accept confirm is `?/confirm`. Posting to the bare path runs a different action or fails.
 
 ## Feature map

@@ -144,16 +144,23 @@ LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/")
 echo "after logout GET / -> $CODE Location: $LOC" >> "$OUT"
 case "$LOC" in *"/login") ;; *) fail "after logout GET / expected /login, got $LOC" ;; esac
 
+echo "=== 4b. checkout requires sign in ===" >> "$OUT"
+UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+CODE=$(curl -s -A "$UA" -o /dev/null -w '%{http_code}' "$BASE/checkout")
+LOC=$(curl -s -A "$UA" -o /dev/null -w '%{redirect_url}' "$BASE/checkout")
+echo "GET /checkout (no session) -> $CODE Location: $LOC" >> "$OUT"
+case "$CODE" in 303|307) ;; *) fail "checkout without session expected 303, got $CODE" ;; esac
+case "$LOC" in *"/login") ;; *) fail "checkout without session expected /login, got $LOC" ;; esac
+echo "  Signed-in checkout is manual: it redirects to the Polar sandbox checkout page." >> "$OUT"
+
 if [ -z "${QC_WOS_SESSION:-}" ]; then
   echo "=== 5. signed-in sections: BLOCKED ===" >> "$OUT"
-  echo "gotcha WORKOS_CALLBACK_UNREGISTERED:" >> "$OUT"
-  echo "  WorkOS answered 'Invalid Redirect URI' for $BASE/callback." >> "$OUT"
-  echo "  Manual step: WorkOS dashboard > Authentication > Redirects > add exactly:" >> "$OUT"
-  echo "    $BASE/callback" >> "$OUT"
-  echo "  Production keeps https://quotechase.com/callback." >> "$OUT"
-  echo "  After that, sign in, copy the wos-session cookie value, then rerun:" >> "$OUT"
+  echo "gotcha WORKOS_SESSION_REQUIRED:" >> "$OUT"
+  echo "  The callback $BASE/callback is registered in WorkOS, but driving the signed-in" >> "$OUT"
+  echo "  pages from a script needs a real session cookie. Manual step:" >> "$OUT"
+  echo "  Sign in through the browser, copy the wos-session cookie value, then rerun:" >> "$OUT"
   echo "    QC_WOS_SESSION='wos-session=<value>' bash .cursor/skills/verify-quotechase/scripts/proof.sh" >> "$OUT"
-  echo "  Sections not run: settings, add quotes, Convex cron sends, accept link, CSV import, dashboard total." >> "$OUT"
+  echo "  Sections not run: settings, add quotes, Convex cron sends, accept link, CSV import, dashboard total, signed-in checkout." >> "$OUT"
   echo "  The Convex cron itself is proven without a session in the migration transcript:" >> "$OUT"
   echo "    bunx convex run cron:runDueChases" >> "$OUT"
   echo "=== proof PARTIAL (auth entry points proven) ===" >> "$OUT"
