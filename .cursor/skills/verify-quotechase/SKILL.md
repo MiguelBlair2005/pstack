@@ -48,6 +48,23 @@ HTTP form posts only. No browser needed. Every form field name below is real, fr
 
 Stable handles: form field names, the quoted page headings (`Accept this quote?`, `Quote accepted`, `This quote is closed`), and the totals line. Do not drive by screen text positions.
 
+## Signed-in session
+
+The signed-in sections need a real WorkOS session cookie, which is httpOnly, so page JavaScript cannot read it. Sign in once in the preview browser, then pass the cookie:
+
+```bash
+QC_WOS_SESSION="wos-session=<value>" bash .cursor/skills/verify-quotechase/scripts/proof.sh
+```
+
+To get `<value>`, read the preview browser's cookie store (Chromium sqlite, plaintext value on this machine):
+
+```bash
+PART=$(ls -d ~/.config/t3code-v2/Partitions/t3code-preview-*/ | head -1)
+sqlite3 "$PART/Cookies" "SELECT value FROM cookies WHERE host_key='localhost' AND name='wos-session';"
+```
+
+No `sqlite3` binary? The same query runs in Python's `sqlite3` module. Refresh by signing in again in the preview browser and re-reading the value. Sessions expire on the WorkOS side, so a stale value shows up as a 303 on `GET /` in section 5.
+
 ## Evidence
 
 The script writes everything under `/tmp/opencode/verify-quotechase/`:

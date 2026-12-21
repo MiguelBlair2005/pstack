@@ -169,7 +169,10 @@ if [ -z "${QC_WOS_SESSION:-}" ]; then
 fi
 
 echo "=== 5. signed-in session supplied via QC_WOS_SESSION ===" >> "$OUT"
-printf '%s\n' "$QC_WOS_SESSION" > "$JAR"
+# curl needs a Netscape cookie jar, not a bare name=value line.
+COOKIE_NAME="${QC_WOS_SESSION%%=*}"
+COOKIE_VALUE="${QC_WOS_SESSION#*=}"
+printf 'localhost\tFALSE\t/\tFALSE\t0\t%s\t%s\n' "$COOKIE_NAME" "$COOKIE_VALUE" > "$JAR"
 CODE=$(curl -s -b "$JAR" -o "$OUT_DIR/dashboard.html" -w '%{http_code}' "$BASE/")
 echo "GET / with session -> $CODE" >> "$OUT"
 [ "$CODE" = "200" ] || fail "session cookie did not sign in, GET / returned $CODE"
@@ -192,13 +195,17 @@ do
   IFS='|' read -r NAME EMAIL AMOUNT JOB QDATE <<EOF
 $ROW
 EOF
-  CODE=$(curl -s -b "$JAR" -D "$OUT_DIR/create-headers.txt" -o /dev/null -w '%{http_code}' -X POST "$BASE/?/create" -H "Origin: $BASE" \
+  CODE=$(curl -s -b "$JAR" -D "$OUT_DIR/create-headers.txt" -o "$OUT_DIR/create-body.json" -w '%{http_code}' -X POST "$BASE/?/create" -H "Origin: $BASE" \
     --data-urlencode "name=$NAME" \
     --data-urlencode "email=$EMAIL" \
     --data-urlencode "amount=$AMOUNT" \
     --data-urlencode "job=$JOB" \
     --data-urlencode "quoted_on=$QDATE")
   LOCATION=$(grep -i '^location:' "$OUT_DIR/create-headers.txt" | sed 's/^[Ll]ocation: //' | tr -d '\r')
+  # curl sends Accept: */*, so SvelteKit answers with a 200 JSON redirect result.
+  if [ -z "$LOCATION" ]; then
+    LOCATION=$(grep -o '"location":"[^"]*"' "$OUT_DIR/create-body.json" | head -1 | cut -d'"' -f4)
+  fi
   if [ -z "$QUOTE1_PATH" ]; then QUOTE1_PATH="$LOCATION"; fi
   echo "create $NAME -> $CODE Location: $LOCATION" >> "$OUT"
 done
@@ -218,7 +225,9 @@ echo "--- sends in Convex after run 1 ---" >> "$OUT"
 bunx convex run sends:listAll >> "$OUT" 2>&1 || true
 
 echo "=== 9. accept quote 1 through its public link ===" >> "$OUT"
-ACCEPT_LINK=$(curl -s -b "$JAR" "$BASE$QUOTE1_PATH" | grep -o "http://localhost:$PORT/accept/[0-9a-f]*" | head -1)
+# The page's link host depends on QUOTECHASE_BASE_URL, so take the path and pin it to $BASE.
+ACCEPT_PATH=$(curl -s -b "$JAR" "$BASE$QUOTE1_PATH" | grep -o "/accept/[0-9a-f]\{40,\}" | head -1)
+ACCEPT_LINK="$BASE$ACCEPT_PATH"
 echo "accept link for quote 1: $ACCEPT_LINK" >> "$OUT"
 CODE=$(curl -s -c "$JAR2" -o "$OUT_DIR/accept-page.html" -w '%{http_code}' "$ACCEPT_LINK")
 echo "GET accept page -> $CODE" >> "$OUT"
