@@ -28,6 +28,9 @@ export default defineSchema({
     job: v.string(),
     quotedOn: v.string(),
     status: quoteStatus,
+    // Derived from the sends log in the same transaction as each send, so a
+    // listing reads one range query instead of one per quote.
+    sentSteps: v.optional(v.array(chaseStep)),
     acceptTokenSalt: v.string(),
     acceptTokenHash: v.string(),
   })

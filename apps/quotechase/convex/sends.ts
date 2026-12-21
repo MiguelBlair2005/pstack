@@ -32,9 +32,46 @@ export async function recordSendOnce(
     .query("sends")
     .withIndex("by_quote_step", (q) => q.eq("quoteId", args.quoteId).eq("step", args.step))
     .unique();
-  if (existing) return existing._id;
-  return ctx.db.insert("sends", args);
+  const quote = await ctx.db.get(args.quoteId);
+  if (existing) {
+    if (quote && !(quote.sentSteps ?? []).includes(args.step)) {
+      await patchSentSteps(ctx, args.quoteId, args.step);
+    }
+    return existing._id;
+  }
+  const id = await ctx.db.insert("sends", args);
+  if (quote) await patchSentSteps(ctx, args.quoteId, args.step);
+  return id;
 }
+
+// Keeps the quote's sent-steps summary in step order.
+async function patchSentSteps(ctx: MutationCtx, quoteId: Id<"quotes">, step: Step) {
+  const quote = await ctx.db.get(quoteId);
+  if (!quote) return;
+  const next = [...new Set([...(quote.sentSteps ?? []), step])].sort((a, b) => a - b);
+  await ctx.db.patch(quoteId, { sentSteps: next });
+}
+
+// One-off backfill for quotes created before the summary existed.
+export const backfillSentSteps = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let patched = 0;
+    for (const quote of await ctx.db.query("quotes").collect()) {
+      const rows = await ctx.db
+        .query("sends")
+        .withIndex("by_quote", (q) => q.eq("quoteId", quote._id))
+        .collect();
+      const next = rows.map((r) => r.step).sort((a, b) => a - b);
+      const current = quote.sentSteps ?? [];
+      if (next.join(",") !== current.join(",")) {
+        await ctx.db.patch(quote._id, { sentSteps: next });
+        patched++;
+      }
+    }
+    return { patched };
+  },
+});
 
 export const record = internalMutation({
   args: {

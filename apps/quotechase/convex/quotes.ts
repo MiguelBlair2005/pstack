@@ -6,7 +6,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import { tokenSecret } from "./config";
 import { deriveAcceptToken, sha256Hex } from "./crypto";
 import { ownerForMutation, ownerForQuery } from "./owners";
-import { sendsFor, sentStepsFor } from "./sends";
+import { sendsFor } from "./sends";
 
 const quoteFields = {
   name: v.string(),
@@ -79,13 +79,12 @@ export const listMine = query({
         a.quotedOn.localeCompare(b.quotedOn) ||
         a._creationTime - b._creationTime,
     );
-    const rows = [];
+    // sentSteps comes from the quote document, so this is one range query total.
     let totalOpenCents = 0;
-    for (const quote of quotes) {
-      const sentSteps = await sentStepsFor(ctx, quote._id);
+    const rows = quotes.map((quote) => {
       if (quote.status === "open") totalOpenCents += quote.amountCents;
-      rows.push({ ...publicQuote(quote), sentSteps });
-    }
+      return { ...publicQuote(quote), sentSteps: quote.sentSteps ?? [] };
+    });
     return { quotes: rows, totalOpenCents };
   },
 });

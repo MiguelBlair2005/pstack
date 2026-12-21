@@ -70,6 +70,31 @@ describe("quotes", () => {
     expect(list.totalOpenCents).toBe(120000);
   });
 
+  test("listMine stays correct with many quotes and reads sent steps from the quote", async () => {
+    const t = make();
+    const ids = [];
+    for (let i = 0; i < 30; i++) {
+      const { id } = await t.withIdentity(identity).mutation(api.quotes.create, {
+        ...newQuote(),
+        name: `Customer ${i}`,
+        amountCents: 1000 + i,
+      });
+      ids.push(id);
+    }
+    await t.mutation(internal.sends.record, { quoteId: ids[0], step: 2, resendId: "r1", sentAt: "2026-12-01T00:00:00Z" });
+    await t.mutation(internal.sends.record, { quoteId: ids[0], step: 7, resendId: "r2", sentAt: "2026-12-02T00:00:00Z" });
+    await t.mutation(internal.sends.record, { quoteId: ids[29], step: 2, resendId: "r3", sentAt: "2026-12-03T00:00:00Z" });
+    const list = await t.withIdentity(identity).query(api.quotes.listMine, {});
+    expect(list.quotes.length).toBe(30);
+    const byId = new Map(list.quotes.map((q) => [q._id, q.sentSteps]));
+    expect(byId.get(ids[0])).toEqual([2, 7]);
+    expect(byId.get(ids[29])).toEqual([2]);
+    expect(byId.get(ids[1])).toEqual([]);
+    expect(list.totalOpenCents).toBe(ids.reduce((sum, _, i) => sum + 1000 + i, 0));
+    const stored = await t.run(async (ctx) => await ctx.db.get(ids[0]));
+    expect(stored?.sentSteps).toEqual([2, 7]);
+  });
+
   test("getMine refuses another owner's quote", async () => {
     const t = make();
     const { id } = await t.withIdentity(identity).mutation(api.quotes.create, newQuote());

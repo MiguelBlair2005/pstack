@@ -64,7 +64,7 @@ export const runDueChases = internalAction({
       const quotes = await ctx.runQuery(internal.cron.listOpenQuotes, { ownerId: owner._id });
       for (const quote of quotes) {
         try {
-          const sentSteps = await ctx.runQuery(internal.sends.sentSteps, { quoteId: quote._id });
+          const sentSteps = quote.sentSteps ?? [];
           const evaluation = await Effect.runPromise(evaluateQuote({
             today,
             quotedOn: quote.quotedOn,
