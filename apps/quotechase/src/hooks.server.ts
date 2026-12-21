@@ -2,6 +2,8 @@ import * as Sentry from "@sentry/sveltekit";
 import { sequence } from "@sveltejs/kit/hooks";
 import { env } from "$env/dynamic/private";
 import { handleAuth } from "$lib/auth";
+import { isProtectedPath, protectPublic } from "$lib/arcjet";
+import type { Handle } from "@sveltejs/kit";
 
 Sentry.init({
   dsn: env.SENTRY_DSN,
@@ -10,5 +12,13 @@ Sentry.init({
     : 1.0,
 });
 
-export const handle = sequence(Sentry.sentryHandle(), handleAuth);
+const guard: Handle = async ({ event, resolve }) => {
+  if (isProtectedPath(event.url.pathname)) {
+    const blocked = await protectPublic(event);
+    if (blocked) return blocked;
+  }
+  return resolve(event);
+};
+
+export const handle = sequence(Sentry.sentryHandle(), guard, handleAuth);
 export const handleError = Sentry.handleErrorWithSentry();
