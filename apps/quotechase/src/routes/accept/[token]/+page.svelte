@@ -7,6 +7,8 @@
   const state = $derived(form?.state ?? data.state);
 </script>
 
+<svelte:head><title>Accept quote · QuoteChase</title></svelte:head>
+
 <div class="mx-auto mt-10 max-w-lg">
   <Card>
     <CardHeader>

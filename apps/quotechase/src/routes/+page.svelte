@@ -9,6 +9,8 @@
   let { data, form }: { data: PageData; form: ActionData } = $props();
 </script>
 
+<svelte:head><title>Dashboard · QuoteChase</title></svelte:head>
+
 <h1 class="text-2xl font-semibold">Dashboard</h1>
 <p class="mt-2 text-3xl font-bold">{data.totalFormatted} in open quotes</p>
 <p class="text-sm text-muted-foreground">
@@ -86,7 +88,7 @@
     {#each data.quotes as quote}
       <Table.Row>
         <Table.Cell>
-          <a class="underline" href="/quotes/{quote.id}">{quote.name}</a><br />
+          <a class="underline" href="/quotes/{quote._id}">{quote.name}</a><br />
           <span class="text-xs text-muted-foreground">{quote.email}</span>
         </Table.Cell>
         <Table.Cell>{quote.job}</Table.Cell>

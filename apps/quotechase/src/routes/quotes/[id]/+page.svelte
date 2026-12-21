@@ -8,6 +8,8 @@
   const link = $derived(form?.acceptLink ?? data.acceptLink);
 </script>
 
+<svelte:head><title>{data.quote.job} · QuoteChase</title></svelte:head>
+
 <h1 class="text-2xl font-semibold">{data.quote.job}</h1>
 <p class="mt-1">Customer: {data.quote.name} &lt;{data.quote.email}&gt;</p>
 <p>Amount: {data.amountFormatted}</p>
