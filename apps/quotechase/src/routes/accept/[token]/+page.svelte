@@ -20,7 +20,7 @@
     </CardHeader>
     <CardContent>
       {#if state === "confirm" && data.quote}
-        <p>{data.quote.job} for {data.amountFormatted}, sent on {data.quote.quoted_on}.</p>
+        <p>{data.quote.job} for {data.amountFormatted}, sent on {data.quote.quotedOn}.</p>
         <form method="POST" action="?/confirm" class="mt-4">
           <Button type="submit">Accept quote</Button>
         </form>

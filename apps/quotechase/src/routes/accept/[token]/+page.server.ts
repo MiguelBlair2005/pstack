@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { sha256Hex } from "$lib/crypto";
 import { api } from "../../../../convex/_generated/api";
 import { convexClient } from "$lib/convex";
@@ -6,7 +7,7 @@ import type { Actions, PageServerLoad } from "./$types";
 
 async function hashToken(token: string): Promise<string | null> {
   if (!token) return null;
-  return sha256Hex(token);
+  return Effect.runPromise(sha256Hex(token));
 }
 
 export const load: PageServerLoad = async (event) => {

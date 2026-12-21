@@ -11,7 +11,7 @@
 <h1 class="text-2xl font-semibold">{data.quote.job}</h1>
 <p class="mt-1">Customer: {data.quote.name} &lt;{data.quote.email}&gt;</p>
 <p>Amount: {data.amountFormatted}</p>
-<p>Quoted on: {data.quote.quoted_on}</p>
+<p>Quoted on: {data.quote.quotedOn}</p>
 <p>Status: <strong>{data.quote.status}</strong></p>
 
 <Card class="mt-6">

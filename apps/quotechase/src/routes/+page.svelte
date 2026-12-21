@@ -91,7 +91,7 @@
         </Table.Cell>
         <Table.Cell>{quote.job}</Table.Cell>
         <Table.Cell>{quote.amountFormatted}</Table.Cell>
-        <Table.Cell>{quote.quoted_on}</Table.Cell>
+        <Table.Cell>{quote.quotedOn}</Table.Cell>
         <Table.Cell>{quote.status}</Table.Cell>
         <Table.Cell>{quote.sentSteps.length > 0 ? quote.sentSteps.join(", ") : "none"}</Table.Cell>
       </Table.Row>
