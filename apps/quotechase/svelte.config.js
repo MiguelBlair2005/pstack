@@ -15,7 +15,7 @@ const config = {
         "img-src": ["self", "data:"],
         "font-src": ["self"],
         // The browser Sentry SDK posts to the US ingest host.
-        "connect-src": ["self", "https://o4511048217329664.ingest.us.sentry.io"],
+        "connect-src": ["self", "https://o4512641575092224.ingest.us.sentry.io"],
         "object-src": ["none"],
         "base-uri": ["self"],
         "form-action": ["self"],
