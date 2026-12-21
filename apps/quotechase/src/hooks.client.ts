@@ -8,5 +8,5 @@ Sentry.init({
     : 1.0,
 });
 
-export const handle = Sentry.sentryHandle();
+// The client bundle exports no sentryHandle; error capture is the client hook.
 export const handleError = Sentry.handleErrorWithSentry();
