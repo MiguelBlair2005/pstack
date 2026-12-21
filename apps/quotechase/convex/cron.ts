@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { Effect } from "effect";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -64,12 +65,12 @@ export const runDueChases = internalAction({
       for (const quote of quotes) {
         try {
           const sentSteps = await ctx.runQuery(internal.sends.sentSteps, { quoteId: quote._id });
-          const evaluation = evaluateQuote({
+          const evaluation = await Effect.runPromise(evaluateQuote({
             today,
             quotedOn: quote.quotedOn,
             status: quote.status,
             sentSteps,
-          });
+          }));
 
           if (evaluation.expired) {
             if (await ctx.runMutation(internal.cron.expireQuote, { quoteId: quote._id })) {
@@ -79,7 +80,7 @@ export const runDueChases = internalAction({
           }
           if (evaluation.dueSteps.length === 0) continue;
 
-          const token = await deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt);
+          const token = await Effect.runPromise(deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt));
           const acceptLink = `${origin}/accept/${token}`;
           const recipient: OwnerRecipient = {
             _id: owner._id,

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { Effect } from "effect";
 import { internal } from "./_generated/api";
 import { internalAction, internalQuery } from "./_generated/server";
 import { isDryRun } from "./config";
@@ -38,24 +39,29 @@ function fill(template: string, vars: ChaseVars): string {
     .replaceAll("{accept link}", vars.acceptLink);
 }
 
-export function renderChaseEmail(step: Step, vars: ChaseVars): { subject: string; body: string } {
-  const template = TEMPLATES[step];
-  const effective: ChaseVars = { ...vars, date: step === 14 ? vars.closingDate : vars.date };
-  return { subject: fill(template.subject, effective), body: fill(template.body, effective) };
+export function renderChaseEmail(
+  step: Step,
+  vars: ChaseVars,
+): Effect.Effect<{ subject: string; body: string }> {
+  return Effect.sync(() => {
+    const template = TEMPLATES[step];
+    const effective: ChaseVars = { ...vars, date: step === 14 ? vars.closingDate : vars.date };
+    return { subject: fill(template.subject, effective), body: fill(template.body, effective) };
+  });
 }
 
 export function chaseVars(
   quote: { name: string; job: string; amountCents: number; quotedOn: string },
   acceptLink: string,
-): ChaseVars {
-  return {
+): Effect.Effect<ChaseVars, import("./domain").InvalidDateError> {
+  return Effect.map(closingDate(quote.quotedOn), (closing) => ({
     name: quote.name,
     job: quote.job,
     amount: formatCents(quote.amountCents),
     date: quote.quotedOn,
-    closingDate: closingDate(quote.quotedOn),
+    closingDate: closing,
     acceptLink,
-  };
+  }));
 }
 
 interface OwnerRecipient {
@@ -102,7 +108,9 @@ export async function sendChaseEmail(
   step: Step,
   acceptLink: string,
 ): Promise<string> {
-  const { subject, body } = renderChaseEmail(step, chaseVars(quote, acceptLink));
+  const { subject, body } = await Effect.runPromise(
+    Effect.flatMap(chaseVars(quote, acceptLink), (vars) => renderChaseEmail(step, vars)),
+  );
   return sendViaResend(owner, { to: [quote.email], subject, text: body });
 }
 

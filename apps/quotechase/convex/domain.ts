@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+
 export type QuoteStatus = "open" | "won" | "lost" | "expired";
 export type Step = 2 | 7 | 14;
 
@@ -13,6 +15,11 @@ export interface QuoteEvalInput {
 export interface QuoteEval {
   dueSteps: Step[];
   expired: boolean;
+}
+
+export class InvalidDateError {
+  readonly _tag = "InvalidDateError";
+  constructor(readonly message: string) {}
 }
 
 const DAY_MS = 86_400_000;
@@ -38,36 +45,47 @@ export function todayISO(now: Date = new Date()): string {
   return toISODate(now);
 }
 
-export function addDays(iso: string, days: number): string {
-  const date = parseISODate(iso);
-  if (!date) throw new Error(`Invalid ISO date: ${iso}`);
-  return toISODate(new Date(date.getTime() + days * DAY_MS));
+export function addDays(iso: string, days: number): Effect.Effect<string, InvalidDateError> {
+  return Effect.gen(function* () {
+    const date = parseISODate(iso);
+    if (!date) return yield* Effect.fail(new InvalidDateError(`Invalid ISO date: ${iso}`));
+    return toISODate(new Date(date.getTime() + days * DAY_MS));
+  });
 }
 
-export function diffDays(fromIso: string, toIso: string): number {
-  const from = parseISODate(fromIso);
-  const to = parseISODate(toIso);
-  if (!from || !to) throw new Error(`Invalid ISO date range: ${fromIso} -> ${toIso}`);
-  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+export function diffDays(
+  fromIso: string,
+  toIso: string,
+): Effect.Effect<number, InvalidDateError> {
+  return Effect.gen(function* () {
+    const from = parseISODate(fromIso);
+    const to = parseISODate(toIso);
+    if (!from || !to) {
+      return yield* Effect.fail(new InvalidDateError(`Invalid ISO date range: ${fromIso} -> ${toIso}`));
+    }
+    return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+  });
 }
 
-export function closingDate(quotedOn: string): string {
+export function closingDate(quotedOn: string): Effect.Effect<string, InvalidDateError> {
   return addDays(quotedOn, 14);
 }
 
-export function evaluateQuote(input: QuoteEvalInput): QuoteEval {
-  if (input.status !== "open") {
-    return { dueSteps: [], expired: input.status === "expired" };
-  }
-  const days = diffDays(input.quotedOn, input.today);
-  if (days < 0) return { dueSteps: [], expired: false };
+export function evaluateQuote(input: QuoteEvalInput): Effect.Effect<QuoteEval, InvalidDateError> {
+  return Effect.gen(function* () {
+    if (input.status !== "open") {
+      return { dueSteps: [] as Step[], expired: input.status === "expired" };
+    }
+    const days = yield* diffDays(input.quotedOn, input.today);
+    if (days < 0) return { dueSteps: [] as Step[], expired: false };
 
-  const sent = new Set(input.sentSteps);
-  if (sent.has(14) && days > 14) {
-    return { dueSteps: [], expired: true };
-  }
-  const dueSteps = STEPS.filter((step) => days >= step && !sent.has(step));
-  return { dueSteps, expired: false };
+    const sent = new Set(input.sentSteps);
+    if (sent.has(14) && days > 14) {
+      return { dueSteps: [] as Step[], expired: true };
+    }
+    const dueSteps = STEPS.filter((step) => days >= step && !sent.has(step));
+    return { dueSteps, expired: false };
+  });
 }
 
 export function parseAmountToCents(raw: string): number | null {

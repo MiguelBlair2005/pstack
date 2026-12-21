@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { Effect } from "effect";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { mutation, query, type MutationCtx } from "./_generated/server";
@@ -47,8 +48,8 @@ export const create = mutation({
   args: { ...quoteFields, salt: v.string() },
   handler: async (ctx, args) => {
     const owner = await ownerForMutation(ctx);
-    const token = await deriveAcceptToken(tokenSecret(), args.salt);
-    const acceptTokenHash = await sha256Hex(token);
+    const token = await Effect.runPromise(deriveAcceptToken(tokenSecret(), args.salt));
+    const acceptTokenHash = await Effect.runPromise(sha256Hex(token));
     const id = await ctx.db.insert("quotes", {
       ownerId: owner._id,
       name: args.name,
@@ -96,7 +97,7 @@ export const getMine = query({
     const quote = await ctx.db.get(args.id);
     if (!quote || quote.ownerId !== owner._id) return null;
     const sends = await sendsFor(ctx, quote._id);
-    const acceptToken = await deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt);
+    const acceptToken = await Effect.runPromise(deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt));
     return {
       quote: publicQuote(quote),
       sends: sends.map((send) => ({
@@ -115,7 +116,7 @@ export const getAcceptToken = query({
     const owner = await ownerForQuery(ctx);
     const quote = await ctx.db.get(args.id);
     if (!quote || quote.ownerId !== owner._id) throw new Error("Quote not found");
-    return deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt);
+    return Effect.runPromise(deriveAcceptToken(tokenSecret(), quote.acceptTokenSalt));
   },
 });
 
@@ -123,10 +124,10 @@ export const regenerateAcceptToken = mutation({
   args: { id: v.id("quotes"), salt: v.string() },
   handler: async (ctx, args) => {
     const quote = await ownedQuote(ctx, args.id);
-    const token = await deriveAcceptToken(tokenSecret(), args.salt);
+    const token = await Effect.runPromise(deriveAcceptToken(tokenSecret(), args.salt));
     await ctx.db.patch(quote._id, {
       acceptTokenSalt: args.salt,
-      acceptTokenHash: await sha256Hex(token),
+      acceptTokenHash: await Effect.runPromise(sha256Hex(token)),
     });
     return { acceptToken: token };
   },
