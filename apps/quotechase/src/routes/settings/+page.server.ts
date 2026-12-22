@@ -7,11 +7,15 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   if (!event.locals.owner) redirect(303, "/login");
   const owner = event.locals.owner;
+  const plan = await convexClient(event).query(api.subscriptions.myPlan, {});
   return {
     fromName: owner.fromName,
     fromEmail: owner.fromEmail,
     hasResendKey: owner.resendApiKey.length > 0,
     resendKeyLast4: owner.resendApiKey ? owner.resendApiKey.slice(-4) : "",
+    plan: plan
+      ? { status: plan.status, productId: plan.productId, currentPeriodEnd: plan.currentPeriodEnd }
+      : null,
   };
 };
 

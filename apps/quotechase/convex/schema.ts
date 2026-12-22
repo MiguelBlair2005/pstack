@@ -45,4 +45,17 @@ export default defineSchema({
   })
     .index("by_quote", ["quoteId"])
     .index("by_quote_step", ["quoteId", "step"]),
+
+  subscriptions: defineTable({
+    polarSubscriptionId: v.string(),
+    organizationId: v.string(),
+    customerEmail: v.string(),
+    productId: v.string(),
+    status: v.string(),
+    currentPeriodEnd: v.union(v.string(), v.null()),
+    // Set when the buyer's email matches an owner at write time.
+    ownerId: v.optional(v.id("owners")),
+  })
+    .index("by_polar_id", ["polarSubscriptionId"])
+    .index("by_customer_email", ["customerEmail"]),
 });

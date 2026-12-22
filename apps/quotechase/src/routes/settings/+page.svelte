@@ -11,6 +11,19 @@
 <svelte:head><title>Settings · QuoteChase</title></svelte:head>
 
 <h1 class="text-2xl font-semibold">Settings</h1>
+
+<Card class="mt-6">
+  <CardHeader><CardTitle>Plan</CardTitle></CardHeader>
+  <CardContent>
+    {#if data.plan}
+      <p>Status: <strong>{data.plan.status}</strong></p>
+      {#if data.plan.currentPeriodEnd}<p class="text-sm text-muted-foreground">Renews or ends {data.plan.currentPeriodEnd}</p>{/if}
+    {:else}
+      <p class="text-muted-foreground">No subscription yet.</p>
+      <a class="mt-3 inline-block underline" href="/checkout">Subscribe for $29 per month</a>
+    {/if}
+  </CardContent>
+</Card>
 <p class="mt-1 text-muted-foreground">Chase emails send from your own Resend account using the key below.</p>
 
 <Card class="mt-6">

@@ -21,7 +21,11 @@ export const GET: RequestHandler = async (event) => {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ organization_id: organizationId, products: [productId] }),
+    body: JSON.stringify({
+      organization_id: organizationId,
+      products: [productId],
+      success_url: `${env.QUOTECHASE_BASE_URL?.replace(/\/$/, "") || event.url.origin}/?checkout=success`,
+    }),
   });
   const text = await response.text();
   if (!response.ok) {

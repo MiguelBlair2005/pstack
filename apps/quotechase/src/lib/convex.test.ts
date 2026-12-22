@@ -14,6 +14,7 @@ const modules: Record<string, () => Promise<unknown>> = {
   "./owners.ts": () => import("../../convex/owners"),
   "./quotes.ts": () => import("../../convex/quotes"),
   "./sends.ts": () => import("../../convex/sends"),
+  "./subscriptions.ts": () => import("../../convex/subscriptions"),
   "./cron.ts": () => import("../../convex/cron"),
   "./email.ts": () => import("../../convex/email"),
   "./domain.ts": () => import("../../convex/domain"),
@@ -41,6 +42,7 @@ beforeEach(() => {
   process.env.QUOTECHASE_TOKEN_SECRET = "test-secret";
   process.env.QUOTECHASE_BASE_URL = "https://quotechase.test";
   process.env.QUOTECHASE_DRY_RUN = "1";
+  process.env.POLAR_WEBHOOK_SECRET = "test-secret";
 });
 
 describe("owners", () => {
@@ -146,6 +148,52 @@ describe("accept path", () => {
     expect(after.state).toBe("closed");
     const row = await t.run(async (ctx) => await ctx.db.get(id));
     expect(row?.status).toBe("won");
+  });
+});
+
+describe("subscriptions", () => {
+  const fields = {
+    polarSubscriptionId: "sub_test_1",
+    organizationId: "org_1",
+    customerEmail: "buyer@example.com",
+    productId: "prod_1",
+    status: "active",
+    currentPeriodEnd: "2027-01-21T00:00:00Z",
+  };
+  async function signed(overrides: Partial<typeof fields> = {}) {
+    const merged = { ...fields, ...overrides };
+    const hmac = await import("node:crypto").then(({ createHmac }) => {
+      const canonical = Object.keys(merged)
+        .sort()
+        .map((k) => `${k}=${(merged as Record<string, string | null>)[k] ?? ""}`)
+        .join("&");
+      return createHmac("sha256", "test-secret").update(canonical).digest("hex");
+    });
+    return { ...merged, handoff: hmac };
+  }
+
+  test("rejects a forged handoff", async () => {
+    const t = make();
+    const args = { ...fields, handoff: "00" };
+    let threw = false;
+    try {
+      await t.mutation(api.subscriptions.upsertFromWebhook, args);
+    } catch {
+      threw = true;
+    }
+    expect(threw).toBe(true);
+  });
+
+  test("duplicate deliveries patch one row instead of inserting two", async () => {
+    const t = make();
+    const first = await t.mutation(api.subscriptions.upsertFromWebhook, await signed());
+    const second = await t.mutation(api.subscriptions.upsertFromWebhook, await signed({ status: "canceled" }));
+    expect(first.created).toBe(true);
+    expect(second.created).toBe(false);
+    expect(second.id).toBe(first.id);
+    const rows = await t.run(async (ctx) => await ctx.db.query("subscriptions").collect());
+    expect(rows.length).toBe(1);
+    expect(rows[0].status).toBe("canceled");
   });
 });
 

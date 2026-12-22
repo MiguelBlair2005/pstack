@@ -17,6 +17,7 @@ import type * as email from "../email.js";
 import type * as owners from "../owners.js";
 import type * as quotes from "../quotes.js";
 import type * as sends from "../sends.js";
+import type * as subscriptions from "../subscriptions.js";
 
 import type {
   ApiFromModules,
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   owners: typeof owners;
   quotes: typeof quotes;
   sends: typeof sends;
+  subscriptions: typeof subscriptions;
 }>;
 
 /**
