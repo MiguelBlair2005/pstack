@@ -104,8 +104,9 @@ case "$LOC" in *"/login") ;; *) fail "GET / Location expected /login, got $LOC" 
 
 echo "=== 2. login page offers WorkOS sign-in ===" >> "$OUT"
 curl -s "$BASE/login" > "$OUT_DIR/login.html"
-grep -o "Sign in with WorkOS" "$OUT_DIR/login.html" | head -1 >> "$OUT"
-grep -q "Sign in with WorkOS" "$OUT_DIR/login.html" || fail "login page missing WorkOS action"
+grep -o ">Sign in<" "$OUT_DIR/login.html" | head -1 >> "$OUT"
+grep -q ">Sign in<" "$OUT_DIR/login.html" || fail "login page missing the sign in action"
+grep -qi "sign up" "$OUT_DIR/login.html" && fail "login page still offers a separate sign up" || true
 
 echo "=== 3. login action redirects to WorkOS with the local callback ===" >> "$OUT"
 curl -s -D "$OUT_DIR/login-headers.txt" -o /dev/null -X POST "$BASE/login" \
@@ -122,6 +123,15 @@ echo "Location (verbatim, state truncated): $(printf '%s' "$AUTH_LOC" | sed -E '
 case "$AUTH_CODE" in *302*) ;; *) fail "login action expected 302, got $AUTH_CODE" ;; esac
 [ "$AUTH_HOST" = "api.workos.com" ] || fail "login action Location host expected api.workos.com, got $AUTH_HOST"
 [ "$CALLBACK_DECODED" = "$BASE/callback" ] || fail "redirect_uri expected $BASE/callback, got $CALLBACK_DECODED"
+
+echo "=== 3a. CSP allows form posts to WorkOS ===" >> "$OUT"
+curl -s -D "$OUT_DIR/login-csp-headers.txt" -o /dev/null "$BASE/login"
+CSP=$(grep -i '^content-security-policy:' "$OUT_DIR/login-csp-headers.txt" | head -1 | tr -d '\r')
+FORM_ACTION=$(printf '%s' "$CSP" | grep -o "form-action [^;]*" | head -1)
+echo "form-action: ${FORM_ACTION:-missing}" >> "$OUT"
+# The browser checks the redirect target against form-action, so WorkOS must be listed.
+printf '%s' "$FORM_ACTION" | grep -q "api.workos.com" \
+  || fail "CSP form-action does not allow api.workos.com, sign in would be blocked in the browser"
 
 echo "=== 3b. callback without a code redirects to /login ===" >> "$OUT"
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/callback")
@@ -232,9 +242,11 @@ echo "accept link for quote 1: $ACCEPT_LINK" >> "$OUT"
 CODE=$(curl -s -c "$JAR2" -o "$OUT_DIR/accept-page.html" -w '%{http_code}' "$ACCEPT_LINK")
 echo "GET accept page -> $CODE" >> "$OUT"
 grep -o "Accept this quote?" "$OUT_DIR/accept-page.html" | head -1 >> "$OUT" || true
+grep -q "Accept this quote?" "$OUT_DIR/accept-page.html" || fail "accept page did not offer confirmation"
 curl -s -b "$JAR2" -o "$OUT_DIR/accept-result.html" -w '%{http_code}' -X POST "$ACCEPT_LINK?/confirm" -H "Origin: $BASE" -H "Accept: text/html" --data-urlencode "confirm=1" >> "$OUT" 2>&1 || true
 echo "" >> "$OUT"
 grep -o '"won"' "$OUT_DIR/accept-result.html" | head -1 >> "$OUT" || true
+grep -q '"won"' "$OUT_DIR/accept-result.html" || fail "accept confirm did not reach the won state"
 
 echo "=== 10. Convex cron dry run 2 (accepted quote sends nothing new) ===" >> "$OUT"
 bunx convex run cron:runDueChases >> "$OUT" 2>&1 || fail "CONVEX CRON 2"
