@@ -25,6 +25,11 @@ export const listOwners = internalQuery({
   },
 });
 
+export const quoteStatus = internalQuery({
+  args: { quoteId: v.id("quotes") },
+  handler: async (ctx, args) => (await ctx.db.get(args.quoteId))?.status ?? null,
+});
+
 export const listOpenQuotes = internalQuery({
   args: { ownerId: v.id("owners") },
   handler: async (ctx, args) => {
@@ -89,6 +94,10 @@ export const runDueChases = internalAction({
             fromEmail: owner.fromEmail,
           };
           for (const step of evaluation.dueSteps) {
+            // The customer can accept while this loop runs. Re-read the status
+            // right before each send instead of trusting the loop-start read.
+            const status = await ctx.runQuery(internal.cron.quoteStatus, { quoteId: quote._id });
+            if (status !== "open") break;
             const resendId = await sendChaseEmail(recipient, quote, step, acceptLink);
             await ctx.runMutation(internal.sends.record, {
               quoteId: quote._id,

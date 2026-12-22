@@ -162,6 +162,24 @@ describe("sends and cron", () => {
     expect(rows[0].resendId).toBe("first");
   });
 
+  test("a quote accepted mid-run gets no further sends", async () => {
+    const t = make();
+    const quotedOn = Effect.runSync(addDays(todayISO(), -15));
+    const { id } = await t.withIdentity(identity).mutation(api.quotes.create, newQuote(quotedOn));
+    // The action awaits Convex calls between sends, so a mutation scheduled
+    // after it starts interleaves inside the loop. 15 days old means steps 2,
+    // 7, and 14 are all due at the loop start.
+    const run = t.action(internal.cron.runDueChases, { today: todayISO() });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await t.withIdentity(identity).mutation(api.quotes.markWon, { id });
+    await run;
+    const quote = await t.run(async (ctx) => await ctx.db.get(id));
+    const rows = await t.run(async (ctx) => await ctx.db.query("sends").collect());
+    const mine = rows.filter((row) => row.quoteId === id);
+    expect(quote?.status).toBe("won");
+    expect(mine.length).toBeLessThan(3);
+  });
+
   test("cron sends day 2 for a 3 day old quote in dry run and is idempotent", async () => {
     const t = make();
     const quotedOn = Effect.runSync(addDays(todayISO(), -3));
