@@ -70,6 +70,9 @@
     <p class="text-sm text-muted-foreground">
       Header row required. Columns: name, email, amount, job or job_description, date or quoted_on.
     </p>
+    <p class="mt-2 text-sm">
+      <a class="underline" href="/sample-quotes.csv" download>Download sample CSV</a>
+    </p>
     {#if form?.importErrors && form.importErrors.length > 0}
       <p class="mt-2 text-destructive">Import errors:</p>
       <ul class="list-disc pl-5 text-sm text-destructive">

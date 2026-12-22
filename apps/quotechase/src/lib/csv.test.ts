@@ -34,6 +34,18 @@ describe("parseQuotesCsv", () => {
     expect(result.errors).toEqual([]);
   });
 
+  test("the shipped sample file imports cleanly and a bad row in it is rejected", async () => {
+    const sample = await Bun.file(new URL("../../static/sample-quotes.csv", import.meta.url)).text();
+    const clean = parseQuotesCsv(sample);
+    expect(clean.errors).toEqual([]);
+    expect(clean.quotes.length).toBe(2);
+    const withBadRow = `${sample.trimEnd()}\nBad Row,not-an-email,abc,,2026-13-40\n`;
+    const dirty = parseQuotesCsv(withBadRow);
+    expect(dirty.quotes.length).toBe(2);
+    expect(dirty.errors.length).toBe(1);
+    expect(dirty.errors[0]).toContain("not-an-email");
+  });
+
   test("a missing header column imports nothing", () => {
     const result = parseQuotesCsv("name,email,amount\nA,a@example.com,1");
     expect(result.quotes).toEqual([]);
