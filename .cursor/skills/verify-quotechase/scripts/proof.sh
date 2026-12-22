@@ -64,6 +64,13 @@ echo "build ok" >> "$OUT"
 echo "=== unit tests ===" >> "$OUT"
 bun run test >> "$OUT" 2>&1 || fail "UNIT TESTS"
 
+echo "=== lifecycle model check ===" >> "$OUT"
+if (cd "$ROOT/apps/quotechase" && bun run verify:lifecycle >> "$OUT" 2>&1); then
+  echo "lifecycle model green" >> "$OUT"
+else
+  fail "LIFECYCLE MODEL"
+fi
+
 echo "=== convex deploy ===" >> "$OUT"
 bunx convex dev --once >> "$OUT" 2>&1 || fail "CONVEX DEPLOY"
 
