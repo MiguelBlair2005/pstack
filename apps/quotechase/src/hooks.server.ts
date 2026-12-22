@@ -29,6 +29,11 @@ const securityHeaders: Handle = async ({ event, resolve }) => {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // Pages must not come back out of the back-forward cache after logout.
+  // Static assets are not HTML, so they keep their caching.
+  if (headers.get("content-type")?.includes("text/html")) {
+    headers.set("Cache-Control", "no-store");
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
