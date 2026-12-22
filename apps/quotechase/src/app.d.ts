@@ -11,7 +11,6 @@ declare global {
     }
     interface PageData {
       owner: { email: string; name: string } | null;
-      hasOwner: boolean;
     }
     interface PageState {}
     interface Platform {

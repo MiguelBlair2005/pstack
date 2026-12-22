@@ -2,9 +2,12 @@
   import { Button } from "$lib/components/ui/button/index.js";
 </script>
 
-<h1 class="text-2xl font-semibold">Login</h1>
-<p class="mt-2 text-muted-foreground">Sign in with WorkOS.</p>
+<svelte:head><title>Sign in · QuoteChase</title></svelte:head>
+
+<h1 class="text-2xl font-semibold">Sign in</h1>
+<p class="mt-2 text-muted-foreground">
+  New here? Signing in creates your account the first time.
+</p>
 <form method="POST" class="mt-4">
-  <Button type="submit">Sign in with WorkOS</Button>
+  <Button type="submit">Sign in</Button>
 </form>
-<p class="mt-4 text-sm"><a class="underline" href="/setup">Sign up</a></p>

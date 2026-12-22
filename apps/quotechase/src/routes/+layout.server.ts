@@ -6,6 +6,6 @@ export const load: LayoutServerLoad = async (event) => {
     owner: owner
       ? { email: owner.email || owner.fromEmail || owner.name || "owner", name: owner.name }
       : null,
-    hasOwner: owner !== null,
+
   };
 };

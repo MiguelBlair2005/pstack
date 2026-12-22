@@ -5,7 +5,7 @@
 
   interface Props {
     children?: Snippet;
-    data: { owner: { email: string; name: string } | null; hasOwner: boolean };
+    data: { owner: { email: string; name: string } | null };
   }
   let { children, data }: Props = $props();
 </script>
@@ -20,10 +20,8 @@
       <form method="POST" action="/logout">
         <Button type="submit" variant="outline" size="sm">Logout</Button>
       </form>
-    {:else if data.hasOwner}
-      <a href="/login">Login</a>
     {:else}
-      <a href="/setup">Set up owner</a>
+      <a href="/login">Sign in</a>
     {/if}
   </nav>
 </header>
