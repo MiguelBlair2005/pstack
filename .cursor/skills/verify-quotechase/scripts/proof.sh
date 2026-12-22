@@ -95,12 +95,19 @@ D8=$(date -d "$TODAY -8 days" +%F)
 D15=$(date -d "$TODAY -15 days" +%F)
 echo "today=$TODAY d3=$D3 d8=$D8 d15=$D15" >> "$OUT"
 
-echo "=== 1. unauthenticated dashboard redirects to /login ===" >> "$OUT"
-CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")
-LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/")
-echo "GET / -> $CODE Location: $LOC" >> "$OUT"
-[ "$CODE" = "303" ] || fail "GET / expected 303, got $CODE"
-case "$LOC" in *"/login") ;; *) fail "GET / Location expected /login, got $LOC" ;; esac
+echo "=== 1. signed-out landing page at / ===" >> "$OUT"
+CODE=$(curl -s -o "$OUT_DIR/landing.html" -w '%{http_code}' "$BASE/")
+echo "GET / -> $CODE" >> "$OUT"
+[ "$CODE" = "200" ] || fail "GET / expected 200 landing, got $CODE"
+grep -q "QuoteChase" "$OUT_DIR/landing.html" || fail "landing missing product name"
+grep -q "\$29" "$OUT_DIR/landing.html" || fail "landing missing the price"
+grep -q 'href="/login"' "$OUT_DIR/landing.html" || fail "landing missing the sign in call to action"
+grep -o "day 2, 7, and 14" "$OUT_DIR/landing.html" | head -1 >> "$OUT"
+echo "--- protected page still redirects ---" >> "$OUT"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/settings")
+LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/settings")
+echo "GET /settings -> $CODE Location: $LOC" >> "$OUT"
+case "$LOC" in *"/login") ;; *) fail "GET /settings expected /login, got $LOC" ;; esac
 
 echo "=== 2. login page offers WorkOS sign-in ===" >> "$OUT"
 curl -s "$BASE/login" > "$OUT_DIR/login.html"
@@ -149,10 +156,10 @@ grep -i '^set-cookie:.*wos-session=;' "$OUT_DIR/logout-headers.txt" > /dev/null 
 case "$LOGOUT_CODE" in *303*) ;; *) fail "logout expected 303, got $LOGOUT_CODE" ;; esac
 [ "$LOGOUT_LOC" = "/login" ] || fail "logout Location expected /login, got $LOGOUT_LOC"
 
-CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")
-LOC=$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/")
-echo "after logout GET / -> $CODE Location: $LOC" >> "$OUT"
-case "$LOC" in *"/login") ;; *) fail "after logout GET / expected /login, got $LOC" ;; esac
+CODE=$(curl -s -o "$OUT_DIR/after-logout.html" -w '%{http_code}' "$BASE/")
+echo "after logout GET / -> $CODE (landing expected)" >> "$OUT"
+[ "$CODE" = "200" ] || fail "after logout GET / expected 200 landing, got $CODE"
+grep -q 'href="/login"' "$OUT_DIR/after-logout.html" || fail "after logout GET / is not the signed-out landing"
 
 echo "=== 4b. checkout requires sign in ===" >> "$OUT"
 UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
