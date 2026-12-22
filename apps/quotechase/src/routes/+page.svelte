@@ -7,10 +7,27 @@
   import * as Table from "$lib/components/ui/table/index.js";
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+  const isLanding = $derived("landing" in data && data.landing === true);
 </script>
 
-<svelte:head><title>Dashboard · QuoteChase</title></svelte:head>
+<svelte:head>
+  <title>{isLanding ? "QuoteChase · automated quote follow-ups" : "Dashboard · QuoteChase"}</title>
+</svelte:head>
 
+{#if isLanding}
+  <section class="mx-auto mt-16 max-w-2xl text-center">
+    <h1 class="text-5xl font-bold tracking-tight">QuoteChase</h1>
+    <p class="mt-5 text-lg text-muted-foreground">
+      Automatic day 2, 7, and 14 quote follow-ups that stop the moment your
+      customer accepts.
+    </p>
+    <p class="mt-6 text-2xl font-semibold">$29 <span class="text-base font-normal text-muted-foreground">per month</span></p>
+    <div class="mt-8">
+      <Button size="lg" href="/login">Sign in</Button>
+    </div>
+    <p class="mt-3 text-sm text-muted-foreground">New here? Signing in creates your account.</p>
+  </section>
+{:else}
 <h1 class="text-2xl font-semibold">Dashboard</h1>
 <p class="mt-2 text-3xl font-bold">{data.totalFormatted} in open quotes</p>
 <p class="text-sm text-muted-foreground">
@@ -100,3 +117,5 @@
     {/each}
   </Table.Body>
 </Table.Root>
+
+{/if}

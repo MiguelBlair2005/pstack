@@ -12,7 +12,7 @@ function requireOwner(event: Parameters<PageServerLoad>[0]) {
 }
 
 export const load: PageServerLoad = async (event) => {
-  requireOwner(event);
+  if (!event.locals.owner) return { landing: true as const };
   const client = convexClient(event);
   const { quotes, totalOpenCents } = await client.query(api.quotes.listMine, {});
   return {
