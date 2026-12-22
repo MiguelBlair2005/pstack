@@ -6,6 +6,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "test": "bun test src/lib",
+    "verify:lifecycle": "bun scripts/lifecycle-check.ts",
     "preview": "wrangler dev"
   },
   "dependencies": {
