@@ -52,8 +52,8 @@
           {#each data.sends as send}
             <Table.Row>
               <Table.Cell>Day {send.step}</Table.Cell>
-              <Table.Cell>{send.resend_id}</Table.Cell>
-              <Table.Cell>{send.sent_at}</Table.Cell>
+              <Table.Cell>{send.resendId}</Table.Cell>
+              <Table.Cell>{send.sentAt}</Table.Cell>
             </Table.Row>
           {/each}
         </Table.Body>
