@@ -25,6 +25,15 @@ describe("parseQuotesCsv", () => {
     expect(result.quotes[0].job).toBe('Fix "the" sink');
   });
 
+  test("a quoted cell with newlines imports as one quote", () => {
+    const result = parseQuotesCsv(
+      `${HEADER}\n"Jane Doe",jane@example.com,900.00,"Replace the pump.\nSecond floor closet.",2026-12-02`,
+    );
+    expect(result.quotes.length).toBe(1);
+    expect(result.quotes[0].job).toBe("Replace the pump.\nSecond floor closet.");
+    expect(result.errors).toEqual([]);
+  });
+
   test("a missing header column imports nothing", () => {
     const result = parseQuotesCsv("name,email,amount\nA,a@example.com,1");
     expect(result.quotes).toEqual([]);

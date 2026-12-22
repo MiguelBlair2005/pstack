@@ -28,7 +28,13 @@ export const GET: RequestHandler = async (event) => {
     console.log(`[polar] checkout failed (${response.status}): ${text.slice(0, 300)}`);
     return new Response("Polar checkout failed", { status: 502 });
   }
-  const checkout = JSON.parse(text) as { url?: string };
+  let checkout: { url?: string };
+  try {
+    checkout = JSON.parse(text) as { url?: string };
+  } catch {
+    console.log(`[polar] checkout response was not JSON: ${text.slice(0, 300)}`);
+    return new Response("Polar checkout failed", { status: 502 });
+  }
   if (!checkout.url) {
     console.log("[polar] checkout response had no url");
     return new Response("Polar checkout failed", { status: 502 });

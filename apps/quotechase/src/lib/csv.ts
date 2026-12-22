@@ -13,14 +13,26 @@ export interface CsvResult {
   errors: string[];
 }
 
-function splitCsvLine(line: string): string[] {
-  const cells: string[] = [];
+// Splits the whole text into records, so a quoted cell may contain commas,
+// doubled quotes, and newlines (Excel writes multi-line cells this way).
+function splitCsvRecords(text: string): string[][] {
+  const records: string[][] = [];
+  let cells: string[] = [];
   let current = "";
   let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+  const pushCell = () => {
+    cells.push(current.trim());
+    current = "";
+  };
+  const pushRecord = () => {
+    pushCell();
+    records.push(cells);
+    cells = [];
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (inQuotes) {
-      if (ch === '"' && line[i + 1] === '"') {
+      if (ch === '"' && text[i + 1] === '"') {
         current += '"';
         i++;
       } else if (ch === '"') {
@@ -31,14 +43,18 @@ function splitCsvLine(line: string): string[] {
     } else if (ch === '"') {
       inQuotes = true;
     } else if (ch === ",") {
-      cells.push(current);
-      current = "";
+      pushCell();
+    } else if (ch === "\n") {
+      pushRecord();
+    } else if (ch === "\r") {
+      if (text[i + 1] === "\n") i++;
+      pushRecord();
     } else {
       current += ch;
     }
   }
-  cells.push(current);
-  return cells.map((c) => c.trim());
+  if (current !== "" || cells.length > 0) pushRecord();
+  return records.filter((record) => record.some((cell) => cell !== ""));
 }
 
 const ALIASES: Record<string, string[]> = {
@@ -56,14 +72,11 @@ export const MAX_IMPORT_ROWS = 500;
 export function parseQuotesCsv(text: string): CsvResult {
   const errors: string[] = [];
   const quotes: NewQuote[] = [];
-  const lines = text
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .filter((line, index, arr) => !(index === arr.length - 1 && line.trim() === ""));
-  if (lines.length === 0) {
+  const records = splitCsvRecords(text);
+  if (records.length === 0) {
     return { quotes, errors: ["CSV is empty. A header row is required."] };
   }
-  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const headers = records[0].map((h) => h.toLowerCase());
   const columnFor: Record<string, number> = {};
   for (const [field, names] of Object.entries(ALIASES)) {
     const index = headers.findIndex((h) => names.includes(h));
@@ -72,10 +85,9 @@ export function parseQuotesCsv(text: string): CsvResult {
   }
   if (errors.length > 0) return { quotes, errors };
 
-  for (let i = 1; i < lines.length; i++) {
+  for (let i = 1; i < records.length; i++) {
     const rowNumber = i + 1;
-    if (lines[i].trim() === "") continue;
-    const cells = splitCsvLine(lines[i]);
+    const cells = records[i];
     const value = (field: string) => cells[columnFor[field]] ?? "";
     const name = value("name");
     const email = value("email");
