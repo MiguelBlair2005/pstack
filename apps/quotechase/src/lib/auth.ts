@@ -33,10 +33,8 @@ export interface AuthKitAuth {
   accessToken?: string;
 }
 
-// The SvelteKit wrapper package imports node:async_hooks, which the Worker
-// runtime rejected without a nodejs_compat flag when this ran on Cloudflare.
-// The session core it wraps is runtime portable, so this module adapts it to
-// SvelteKit directly.
+// The SvelteKit wrapper package imports node:async_hooks, so this module
+// adapts the runtime portable session core to SvelteKit directly.
 // This is still the only module that imports WorkOS.
 class SvelteKitStorage extends CookieSessionStorage<Request, Headers> {
   async getCookie(request: Request, name: string): Promise<string | null> {

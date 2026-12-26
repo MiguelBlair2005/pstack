@@ -6,8 +6,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "test": "bun test src/lib",
-    "verify:lifecycle": "bun scripts/lifecycle-check.ts",
-    "preview": "wrangler dev"
+    "verify:lifecycle": "bun scripts/lifecycle-check.ts"
   },
   "dependencies": {
     "@arcjet/sveltekit": "^1.17.0",
@@ -24,7 +23,6 @@
     "vite": "^5.0.0 || ^6.0.0"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.0.0",
     "@internationalized/date": "^3.12.0",
     "@sentry/vite-plugin": "^11.29.0",
     "@sveltejs/adapter-vercel": "5",
@@ -32,7 +30,6 @@
     "convex-test": "^0.0.76",
     "tailwind-variants": "^3.3.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.0.0",
-    "wrangler": "^4.0.0"
+    "typescript": "^5.0.0"
   }
 }

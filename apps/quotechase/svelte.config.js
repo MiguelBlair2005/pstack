@@ -18,7 +18,7 @@ const config = {
         "connect-src": ["self", "https://o4512641575092224.ingest.us.sentry.io"],
         "object-src": ["none"],
         "base-uri": ["self"],
-        // Sign in and sign up post here, then redirect to WorkOS. Chrome checks
+        // Sign in posts here, then redirects to WorkOS. Chrome checks
         // the redirect target against form-action, so WorkOS must be allowed.
         "form-action": [
           "self",
