@@ -3,6 +3,5 @@ node_modules/
 *.log
 .svelte-kit/
 dist/
-.dev.vars
 .turbo/
 .vercel/
