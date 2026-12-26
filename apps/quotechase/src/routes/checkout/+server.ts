@@ -1,9 +1,8 @@
 import { redirect } from "@sveltejs/kit";
 import { env } from "$env/dynamic/private";
 import { requireUser } from "$lib/auth";
+import { polarApiBaseUrl } from "$lib/polar";
 import type { RequestHandler } from "./$types";
-
-const POLAR_API = "https://sandbox-api.polar.sh";
 
 export const GET: RequestHandler = async (event) => {
   requireUser(event);
@@ -15,7 +14,7 @@ export const GET: RequestHandler = async (event) => {
     return new Response("Polar is not configured", { status: 503 });
   }
 
-  const response = await fetch(`${POLAR_API}/v1/checkouts/`, {
+  const response = await fetch(`${polarApiBaseUrl(env)}/v1/checkouts/`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
