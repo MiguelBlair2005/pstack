@@ -6,7 +6,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "test": "bun test src/lib",
-    "verify:lifecycle": "bun scripts/lifecycle-check.ts"
+    "verify:lifecycle": "bun scripts/lifecycle-check.ts",
+    "verify:preflight": "bun scripts/preflight.ts"
   },
   "dependencies": {
     "@arcjet/sveltekit": "^1.17.0",
