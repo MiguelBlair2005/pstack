@@ -19,7 +19,7 @@ bash .cursor/skills/verify-quotechase/scripts/proof.sh
 
 The script does all of this itself. Launch means: build the app (`bun run build` in `apps/quotechase`), run `bun test` and `bun run verify:lifecycle`, run `bunx convex dev --once` to deploy functions, start `bun run dev -- --port 8787` with environment variables from `apps/quotechase/.env.local`, then wait until `GET /login` answers 200.
 
-The Convex deployment needs `QUOTECHASE_DRY_RUN=1`, `QUOTECHASE_BASE_URL=http://localhost:8787`, `QUOTECHASE_TOKEN_SECRET` and `WORKOS_CLIENT_ID` set (`bunx convex env set`). The script asserts the variables the app needs to boot; set the rest once per deployment.
+The Convex deployment needs `QUOTECHASE_DRY_RUN=1`, `QUOTECHASE_BASE_URL`, `QUOTECHASE_TOKEN_SECRET`, `POLAR_WEBHOOK_SECRET` and `WORKOS_CLIENT_ID` set (`bunx convex env set`). The script asserts the variables the app needs to boot; set the rest once per deployment. In production `QUOTECHASE_BASE_URL` must match the Vercel side. The preflight section below flags a mismatch instead of guessing which side is right.
 
 Ready means usable. `GET /login` 200 proves the dev server is answering. Section 5 asserts the signed-in dashboard when `QC_WOS_SESSION` is supplied. Without that cookie, the script stops after the auth sections with exit code 2.
 
@@ -34,6 +34,16 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8787/login
 ```
 
 200 means this instance is worth driving. Anything else means the instance is down or not ours. Stop and check the port before continuing.
+
+## Preflight
+
+Go-live env check, by variable name only. It never prints a value:
+
+```bash
+cd apps/quotechase && bun run verify:preflight
+```
+
+The Vercel side comes from `process.env` overlaying `.env.local`. The Convex side comes from `bunx convex env list --include-values`, parsed in memory only. Extra args after `--` pass through to that command, for example `bun run verify:preflight -- --prod`. Exit 0 means no errors. Warnings cover missing Sentry DSNs, `QUOTECHASE_DRY_RUN`, unknown or custom Polar modes. Errors cover missing required vars on either side, `POLAR_WEBHOOK_SECRET`, `WORKOS_CLIENT_ID`, or `QUOTECHASE_BASE_URL` mismatches, a `WORKOS_REDIRECT_URI` that is not a `/callback` URL on the base origin, and Polar mode conflicts. `proof.sh` runs it and asserts no known secret value appears in its output. A nonzero preflight exit does not fail the proof, because local dev env is not go-live env.
 
 ## Drive
 

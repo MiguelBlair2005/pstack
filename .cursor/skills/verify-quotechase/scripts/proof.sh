@@ -71,6 +71,19 @@ else
   fail "LIFECYCLE MODEL"
 fi
 
+echo "=== go-live env preflight ===" >> "$OUT"
+bun run verify:preflight > "$OUT_DIR/preflight.txt" 2>&1
+PF_CODE=$?
+cat "$OUT_DIR/preflight.txt" >> "$OUT" || true
+grep -q "^preflight:" "$OUT_DIR/preflight.txt" || fail "PREFLIGHT produced no report"
+for SECRET_NAME in WORKOS_API_KEY WORKOS_COOKIE_PASSWORD POLAR_ACCESS_TOKEN POLAR_WEBHOOK_SECRET; do
+  SECRET_VALUE=$(read_env "$SECRET_NAME")
+  if [ -n "$SECRET_VALUE" ] && grep -qF "$SECRET_VALUE" "$OUT_DIR/preflight.txt"; then
+    fail "PREFLIGHT leaked $SECRET_NAME into its output"
+  fi
+done
+echo "preflight exit $PF_CODE (nonzero means go-live vars are missing or mismatched; the checker logic is proven by unit tests)" >> "$OUT"
+
 echo "=== convex deploy ===" >> "$OUT"
 bunx convex dev --once >> "$OUT" 2>&1 || fail "CONVEX DEPLOY"
 
