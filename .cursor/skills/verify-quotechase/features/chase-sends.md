@@ -13,9 +13,9 @@ The owner never presses a button. The daily cron at 14:00 UTC does the work. The
 
 ## Driving it with the harness
 
-- Trigger the real handler with `GET /__scheduled` (wrangler `--test-scheduled`).
+- Trigger the real Convex cron action with `bunx convex run cron:runDueChases`. The deployed cron also calls it daily at 14:07 UTC.
 - Run with `QUOTECHASE_DRY_RUN=1`. Each send logs `[dry-run] resend=dryrun_...` plus the full payload, and records a sends row with a `dryrun_` id.
-- Read back results three ways: the `QUOTECHASE_CRON_RESULT` line in the worker log, the sends table, and the dashboard sent steps column.
+- Read back results three ways: the `QUOTECHASE_CRON_RESULT` line in the proof transcript, the sends table with `bunx convex run sends:listAll`, and the dashboard sent steps column.
 - Backdate quotes through the add form quote date field. A quote dated 8 days ago gets steps 2 and 7 in one run. A quote dated 15 days ago gets 2, 7, and 14, then expires on the next pass.
 
 ## Gotchas

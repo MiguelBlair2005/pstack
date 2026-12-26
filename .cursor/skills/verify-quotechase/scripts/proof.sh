@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # QuoteChase verification proof.
-# Builds the app, starts wrangler dev in dry run mode against the Convex dev
+# Builds the app, starts the SvelteKit dev server against the Convex dev
 # deployment, proves the WorkOS auth entry points, then drives dashboard,
 # add quote, Convex cron sends, accept and CSV import when a real WorkOS
 # session is available. Captures evidence to /tmp/opencode/verify-quotechase/,
 # then cleans up.
 #
 # Exit codes: 0 = every section ran and passed. 2 = auth sections passed but the
-# signed-in sections were blocked because the local WorkOS callback
-# (http://localhost:8787/callback) is not registered in the WorkOS dashboard.
+# signed-in sections were skipped because QC_WOS_SESSION was not supplied.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -17,7 +16,7 @@ PORT="${QC_PORT:-8787}"
 BASE="http://localhost:$PORT"
 OUT_DIR="/tmp/opencode/verify-quotechase"
 OUT="$OUT_DIR/proof-output.txt"
-WORKER_LOG="$OUT_DIR/worker.log"
+SERVER_LOG="$OUT_DIR/server.log"
 JAR="$OUT_DIR/cookies.txt"
 JAR2="$OUT_DIR/cookies-customer.txt"
 SERVER_PID=""
@@ -25,7 +24,7 @@ SERVER_PID=""
 mkdir -p "$OUT_DIR"
 rm -f "$JAR" "$JAR2"
 : > "$OUT"
-: > "$WORKER_LOG"
+: > "$SERVER_LOG"
 
 cleanup() {
   if [ -n "$SERVER_PID" ]; then
@@ -51,6 +50,7 @@ WORKOS_API_KEY="${WORKOS_API_KEY:-$(read_env WORKOS_API_KEY)}"
 WORKOS_COOKIE_PASSWORD="${WORKOS_COOKIE_PASSWORD:-$(read_env WORKOS_COOKIE_PASSWORD)}"
 WORKOS_REDIRECT_URI="${WORKOS_REDIRECT_URI:-$(read_env WORKOS_REDIRECT_URI)}"
 WORKOS_REDIRECT_URI="${WORKOS_REDIRECT_URI:-$BASE/callback}"
+export WORKOS_REDIRECT_URI
 PUBLIC_CONVEX_URL="${PUBLIC_CONVEX_URL:-$(read_env PUBLIC_CONVEX_URL)}"
 [ -n "$WORKOS_CLIENT_ID" ] || fail "WORKOS_CLIENT_ID missing from .env.local"
 [ -n "$WORKOS_API_KEY" ] || fail "WORKOS_API_KEY missing from .env.local"
@@ -74,13 +74,7 @@ fi
 echo "=== convex deploy ===" >> "$OUT"
 bunx convex dev --once >> "$OUT" 2>&1 || fail "CONVEX DEPLOY"
 
-bunx wrangler dev --local --port "$PORT" \
-  --var PUBLIC_CONVEX_URL:"$PUBLIC_CONVEX_URL" \
-  --var WORKOS_CLIENT_ID:"$WORKOS_CLIENT_ID" \
-  --var WORKOS_API_KEY:"$WORKOS_API_KEY" \
-  --var WORKOS_COOKIE_PASSWORD:"$WORKOS_COOKIE_PASSWORD" \
-  --var WORKOS_REDIRECT_URI:"$WORKOS_REDIRECT_URI" \
-  >> "$WORKER_LOG" 2>&1 &
+bun run dev -- --port "$PORT" >> "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 
 READY=""
@@ -91,7 +85,7 @@ for _ in $(seq 1 60); do
 done
 if [ -z "$READY" ]; then
   echo "SERVER NOT READY" | tee -a "$OUT"
-  tail -30 "$WORKER_LOG" >> "$OUT"
+  tail -30 "$SERVER_LOG" >> "$OUT"
   exit 1
 fi
 echo "=== doctor: GET /login -> 200, instance ready ===" >> "$OUT"
@@ -185,7 +179,7 @@ if [ -z "${QC_WOS_SESSION:-}" ]; then
   echo "  Sign in through the browser, copy the wos-session cookie value, then rerun:" >> "$OUT"
   echo "    QC_WOS_SESSION='wos-session=<value>' bash .cursor/skills/verify-quotechase/scripts/proof.sh" >> "$OUT"
   echo "  Sections not run: settings, add quotes, Convex cron sends, accept link, CSV import, dashboard total, signed-in checkout." >> "$OUT"
-  echo "  The Convex cron itself is proven without a session in the migration transcript:" >> "$OUT"
+  echo "  The Convex cron can also be triggered directly without a session:" >> "$OUT"
   echo "    bunx convex run cron:runDueChases" >> "$OUT"
   echo "=== proof PARTIAL (auth entry points proven) ===" >> "$OUT"
   cat "$OUT"
@@ -200,6 +194,8 @@ printf 'localhost\tFALSE\t/\tFALSE\t0\t%s\t%s\n' "$COOKIE_NAME" "$COOKIE_VALUE" 
 CODE=$(curl -s -b "$JAR" -o "$OUT_DIR/dashboard.html" -w '%{http_code}' "$BASE/")
 echo "GET / with session -> $CODE" >> "$OUT"
 [ "$CODE" = "200" ] || fail "session cookie did not sign in, GET / returned $CODE"
+grep -q "Total dollars in open quotes" "$OUT_DIR/dashboard.html" \
+  || fail "QC_WOS_SESSION is stale (GET / showed the signed-out landing page; sign in again in the browser and refresh the cookie)"
 
 echo "=== 6. save settings (fake Resend key, dry run) ===" >> "$OUT"
 CODE=$(curl -s -b "$JAR" -o /dev/null -w '%{http_code}' -X POST "$BASE/settings" -H "Origin: $BASE" \

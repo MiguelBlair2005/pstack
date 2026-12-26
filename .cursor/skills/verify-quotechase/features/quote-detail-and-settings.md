@@ -14,7 +14,7 @@ Click a customer name on the dashboard for the detail page. Settings sits in the
 ## Driving it with the harness
 
 - `GET /quotes/<id>` with the session cookie. Read the accept link and send log off this page.
-- `POST /quotes/<id>?/won` and `POST /quotes/<id>?/lost`. Expect a redirect back to the detail page with the new status. Trigger `GET /__scheduled` and confirm no new sends.
+- `POST /quotes/<id>?/won` and `POST /quotes/<id>?/lost`. Expect a redirect back to the detail page with the new status. Trigger `bunx convex run cron:runDueChases` and confirm no new sends.
 - `POST /quotes/<id>?/regen`. Expect a new accept link. The old link now shows `This quote is closed`.
 - `POST /settings` fields `resend_api_key`, `from_name`, `from_email`. Dry run mode accepts a fake key because no call is made.
 
