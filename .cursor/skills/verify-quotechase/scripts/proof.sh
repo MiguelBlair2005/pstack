@@ -169,7 +169,7 @@ LOC=$(curl -s -A "$UA" -o /dev/null -w '%{redirect_url}' "$BASE/checkout")
 echo "GET /checkout (no session) -> $CODE Location: $LOC" >> "$OUT"
 case "$CODE" in 303|307) ;; *) fail "checkout without session expected 303, got $CODE" ;; esac
 case "$LOC" in *"/login") ;; *) fail "checkout without session expected /login, got $LOC" ;; esac
-echo "  Signed-in checkout is manual: it redirects to the Polar sandbox checkout page." >> "$OUT"
+echo "  Signed-in checkout is manual (Arcjet blocks curl on /checkout with 403): in a browser it redirects to the Polar checkout for the configured mode, sandbox by default, live when POLAR_ENV=live." >> "$OUT"
 
 if [ -z "${QC_WOS_SESSION:-}" ]; then
   echo "=== 5. signed-in sections: BLOCKED ===" >> "$OUT"

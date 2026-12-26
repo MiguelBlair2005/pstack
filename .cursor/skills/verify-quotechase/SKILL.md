@@ -98,7 +98,7 @@ Two instances can run side by side. Each dev server owns its port. Use a differe
 - Convex holds owners, quotes and sends. Use `bunx convex run sends:listAll` and the quote detail page instead of a local database shell.
 - Backdated quotes get multiple steps in one cron run, sent in ascending order, each recorded before the next. Day 7 never sends before day 2 is recorded. Expiry to `expired` happens on a later pass after the day 14 send is recorded.
 - Replies land in the owner's inbox. The app stops a sequence on accept or on a manual won mark, not on a seen reply. Do not write a proof that expects reply detection.
-- `/checkout` is owner-only and covered by the harness as "no session redirects to /login". Signed-in checkout is manual, because it opens the Polar sandbox checkout page.
+- `/checkout` is owner-only and covered by the harness as "no session redirects to /login". Signed-in checkout is manual: Arcjet's live bot rule answers curl with 403, so probe it in the preview browser. The Polar API base is env-driven in `src/lib/polar.ts`: sandbox (`https://sandbox-api.polar.sh`) by default, live (`https://api.polar.sh`) when `POLAR_ENV=live` or `production`, or an explicit `POLAR_API_BASE_URL`. Expected sandbox probe: 303 to `https://sandbox.polar.sh/checkout/...`. Expected live probe with sandbox credentials: 502 `Polar checkout failed` and a `[polar] checkout failed (401)` line in the dev server log, because the live API rejects the sandbox token. Live checkout needs live `POLAR_ACCESS_TOKEN`, `POLAR_ORGANIZATION_ID`, and `POLAR_PRODUCT_SOLO_ID` values.
 - The action names for posts matter. Create is `?/create`, import is `?/import`, accept confirm is `?/confirm`. Posting to the bare path runs a different action or fails.
 
 ## Feature map
